@@ -34,10 +34,22 @@ read or write:
 `vf_nc3::serial` has the line settings and how long the drive takes to
 answer each kind of write.
 
+With a transport, the drive's operations are calls on `Vfd`:
+
+```rust
+use toshiba_vfd::vf_nc3::blocking::Vfd;
+use toshiba_vfd::{Direction, Frequency};
+
+let mut vfd = Vfd::new(transport);
+vfd.start(Direction::Forward, Frequency::from_hz(25).unwrap())?;
+let report = vfd.read_status()?;
+vfd.decelerate_to_stop()?;
+```
+
 `examples/dry_run.rs` is a transport that prints the requests instead of
 sending them:
 
-```text
+```console
 $ cargo run --example dry_run
 0x10 write 2 from 1870: [C4, 00, 09, C4]
 0x03 read 2 from FD00
@@ -84,6 +96,11 @@ From Toshiba (TOSVERT VF-nC3):
 - `defmt`: `defmt::Format` for every type. ELF targets only: the register
   map makes more sections than a Mach-O object holds, so on macOS the
   build stops with an explanation.
+
+## Trademarks
+
+Not affiliated with or endorsed by Toshiba. TOSHIBA and TOSVERT are
+trademarks of their respective owners.
 
 ## License
 
