@@ -15,5 +15,9 @@ duplicate = "2.0"
 device-driver = { version = "2.2", default-features = false, features = ["macros"] }
 defmt = { version = "1", optional = true }
 
+[dev-dependencies]
+# The examples' serial port; no libudev, so the examples build anywhere.
+serialport = { version = "4", default-features = false }
+
 [features]
 defmt = ["dep:defmt", "device-driver/defmt"]

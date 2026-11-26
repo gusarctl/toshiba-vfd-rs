@@ -46,8 +46,24 @@ let report = vfd.read_status()?;
 vfd.decelerate_to_stop()?;
 ```
 
-`examples/dry_run.rs` is a transport that prints the requests instead of
-sending them:
+## Examples
+
+- `serial`: one drive from a computer through a USB-RS485 adapter —
+  status, run, stop, fault reset. Its Modbus RTU transport
+  (`examples/rtu/mod.rs`) is a starting point for one of your own.
+- `setup`: writes what `Vfd::start` needs over RS485 (CMOD, FMOD, F870,
+  F871) and a communication time-out, and checks each back.
+- `dry_run`: prints the requests instead of sending them.
+
+```console
+$ cargo run --example serial -- /dev/ttyUSB0 1 19200 even run 25
+$ cargo run --example setup -- /dev/ttyUSB0 1
+```
+
+The drive answers Modbus RTU only with F829 = 1, set on its panel; its
+address is F802 (0 is the broadcast address, which no drive answers).
+
+`dry_run`'s output:
 
 ```console
 $ cargo run --example dry_run
