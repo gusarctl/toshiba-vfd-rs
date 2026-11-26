@@ -48,16 +48,23 @@ vfd.decelerate_to_stop()?;
 
 ## Examples
 
-- `serial`: one drive from a computer through a USB-RS485 adapter —
-  status, run, stop, fault reset. Its Modbus RTU transport
-  (`examples/rtu/mod.rs`) is a starting point for one of your own.
-- `setup`: writes what `Vfd::start` needs over RS485 (CMOD, FMOD, F870,
-  F871) and a communication time-out, and checks each back.
+From a computer, through a USB-RS485 adapter; each Modbus RTU transport
+is a starting point for one of your own.
+
+- `examples/own/`: a transport that builds its frames and CRC itself, no
+  Modbus crate (`rtu.rs`), and two examples on it:
+  - `serial`: status, run, stop, fault reset;
+  - `setup`: writes what `Vfd::start` needs over RS485 (CMOD, FMOD, F870,
+    F871) and a communication time-out, and checks each back.
+- `examples/rmodbus/`: the same transport with the frames by
+  [`rmodbus`](https://crates.io/crates/rmodbus); `rmodbus` reads the
+  status, runs and stops.
 - `dry_run`: prints the requests instead of sending them.
 
 ```console
-$ cargo run --example serial -- /dev/ttyUSB0 1 19200 even run 25
 $ cargo run --example setup -- /dev/ttyUSB0 1
+$ cargo run --example serial -- /dev/ttyUSB0 1 19200 even run 25
+$ cargo run --example rmodbus -- /dev/ttyUSB0 1 stop
 ```
 
 The drive answers Modbus RTU only with F829 = 1, set on its panel; its

@@ -1,7 +1,7 @@
 //! Modbus RTU to one VF-nC3 over a serial port (a USB-RS485 adapter that
 //! switches the line's direction by itself): functions 03, 06 and 0x10,
 //! the CRC, the drive's reply times from `vf_nc3::serial`. Shared by the
-//! `serial` and `setup` examples.
+//! `serial` and `setup` examples; no Modbus crate needed.
 
 use std::io::{self, Read, Write};
 use std::thread::sleep;

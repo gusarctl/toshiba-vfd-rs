@@ -9,7 +9,7 @@
 //! per parameter: one that the drive already holds is skipped. Run it
 //! with the drive stopped: CMOD and FMOD can't be changed while it runs.
 
-#[path = "rtu/mod.rs"]
+#[path = "rtu.rs"]
 mod rtu;
 
 use core::time::Duration;

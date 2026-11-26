@@ -18,6 +18,15 @@ defmt = { version = "1", optional = true }
 [dev-dependencies]
 # The examples' serial port; no libudev, so the examples build anywhere.
 serialport = { version = "4", default-features = false }
+rmodbus = "0.13"
+
+[[example]]
+name = "serial"
+path = "examples/own/serial.rs"
+
+[[example]]
+name = "setup"
+path = "examples/own/setup.rs"
 
 [features]
 defmt = ["dep:defmt", "device-driver/defmt"]

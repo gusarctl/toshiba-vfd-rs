@@ -11,7 +11,7 @@
 //! address is F802 (1–247 here), its line F800 and F801. `run` needs the
 //! settings `setup` writes.
 
-#[path = "rtu/mod.rs"]
+#[path = "rtu.rs"]
 mod rtu;
 
 use std::thread::sleep;
