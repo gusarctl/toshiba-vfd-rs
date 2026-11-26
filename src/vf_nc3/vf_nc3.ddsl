@@ -1,0 +1,3218 @@
+/// Toshiba VF-nC3 over its RS485 communication: every command and monitor
+/// register of the RS485 communication function manual (E6581657), and
+/// every parameter with a communication number from the instruction
+/// manual's table (E6581595, 11).
+/// One register is one 16-bit Modbus holding register; addresses are the
+/// manual's communication numbers.
+device VfNc3 {
+    register-address-type: u16,
+    register-address-mode: indexed,
+    default-byte-order: BE,
+    default-access: RW,
+
+    /// FA00, communication command 1. Effective while command priority
+    /// (bit 15) is set or CMOD selects RS485; the drive keeps it in RAM only.
+    register Command {
+        address: 0xFA00,
+        access: WO,
+        fields: fieldset CommandFields {
+            size-bytes: 2,
+
+            /// Preset speed 1–15; 0: off.
+            field preset_speed 3:0 -> uint,
+            /// Motor 2 (THR 2) instead of motor 1.
+            field motor2 4 -> bool,
+            /// PID control prohibited.
+            field pid_off 5 -> bool,
+            /// Acceleration/deceleration pattern 2 (F500/F501) instead of 1.
+            field acceleration_pattern2 6 -> bool,
+            /// Forced DC braking, held for as long as the bit is set.
+            field dc_braking 7 -> bool,
+            field jog 8 -> bool,
+            /// Reverse run instead of forward.
+            field reverse 9 -> bool,
+            /// Run instead of stop.
+            field run 10 -> bool,
+            field coast_stop 11 -> bool,
+            /// Emergency stop: trips the drive ("E"), needs a fault reset.
+            field emergency_stop 12 -> bool,
+            /// Fault reset; the drive sends no reply to it.
+            field fault_reset 13 -> bool,
+            /// FA01 sets the frequency whatever FMOD says.
+            field frequency_priority 14 -> bool,
+            /// FA00 commands the drive whatever CMOD says.
+            field command_priority 15 -> bool,
+        }
+    },
+
+    /// FA01, the frequency command. Effective while frequency priority
+    /// (FA00 bit 14) is set or FMOD selects RS485.
+    register FrequencyCommand {
+        address: 0xFA01,
+        access: WO,
+        fields: fieldset FrequencyFields {
+            size-bytes: 2,
+
+            field frequency 15:0 -> uint as Frequency,
+        }
+    },
+
+    /// Block write data 1 (0x1870): carries FA00 when the drive's F870 = 1.
+    /// With `BlockFrequency` right after it, one Modbus write (function
+    /// 0x10) sets the command and the frequency together.
+    register BlockCommand {
+        address: 0x1870,
+        access: WO,
+        fields: CommandFields,
+    },
+
+    /// Block write data 2 (0x1871): carries FA01 when the drive's F871 = 3.
+    register BlockFrequency {
+        address: 0x1871,
+        access: WO,
+        fields: FrequencyFields,
+    },
+
+    /// FD00, the output frequency now.
+    register OutputFrequency {
+        address: 0xFD00,
+        access: RO,
+        fields: FrequencyFields,
+    },
+
+    /// FD01, inverter operating status 1 (current).
+    register Status {
+        address: 0xFD01,
+        access: RO,
+        fields: fieldset StatusFields {
+            size-bytes: 2,
+
+            /// Failure FL output in progress.
+            field failure_output 0 -> bool,
+            /// Tripped, retry and trip retention included; the trip code is
+            /// `TripCode`.
+            field tripped 1 -> bool,
+            /// An alarm is issued; which ones is `Alarm`.
+            field alarm 2 -> bool,
+            /// Main circuit under voltage.
+            field undervoltage 3 -> bool,
+            field motor2 4 -> bool,
+            field pid_off 5 -> bool,
+            field acceleration_pattern2 6 -> bool,
+            field dc_braking 7 -> bool,
+            field jog 8 -> bool,
+            field reverse 9 -> bool,
+            field running 10 -> bool,
+            /// ST is off (coast stop).
+            field coast_stop 11 -> bool,
+            field emergency_stop 12 -> bool,
+            /// Ready to run: initialized, no failure or alarm stop, ST and
+            /// RUN on.
+            field ready_with_run 13 -> bool,
+            /// Ready: initialized, no failure or alarm stop.
+            field ready 14 -> bool,
+        }
+    },
+
+    /// FD02, the frequency command in effect.
+    register FrequencySetpoint {
+        address: 0xFD02,
+        access: RO,
+        fields: FrequencyFields,
+    },
+
+    /// FD03, the output current in % of the drive's rated current.
+    register OutputCurrent {
+        address: 0xFD03,
+        access: RO,
+        fields: fieldset PercentFields {
+            size-bytes: 2,
+
+            field percent 15:0 -> uint as Percent,
+        }
+    },
+
+    /// FD04, the input voltage measured on the DC bus, in % of the rated
+    /// voltage.
+    register InputVoltage {
+        address: 0xFD04,
+        access: RO,
+        fields: PercentFields,
+    },
+
+    /// FD05, the output voltage in % of the rated voltage.
+    register OutputVoltage {
+        address: 0xFD05,
+        access: RO,
+        fields: PercentFields,
+    },
+
+    // FE00–FE05: FD00–FD05 as they were when the drive last tripped.
+
+    register TripOutputFrequency {
+        address: 0xFE00,
+        access: RO,
+        fields: FrequencyFields,
+    },
+
+    register TripStatus {
+        address: 0xFE01,
+        access: RO,
+        fields: StatusFields,
+    },
+
+    register TripFrequencySetpoint {
+        address: 0xFE02,
+        access: RO,
+        fields: FrequencyFields,
+    },
+
+    register TripOutputCurrent {
+        address: 0xFE03,
+        access: RO,
+        fields: PercentFields,
+    },
+
+    register TripInputVoltage {
+        address: 0xFE04,
+        access: RO,
+        fields: PercentFields,
+    },
+
+    register TripOutputVoltage {
+        address: 0xFE05,
+        access: RO,
+        fields: PercentFields,
+    },
+
+    /// FE10, the latest past trip, in `TripCode`'s codes.
+    register PastTrip1 {
+        address: 0xFE10,
+        access: RO,
+        fields: TripCodeFields,
+    },
+
+    register PastTrip2 {
+        address: 0xFE11,
+        access: RO,
+        fields: TripCodeFields,
+    },
+
+    register PastTrip3 {
+        address: 0xFE12,
+        access: RO,
+        fields: TripCodeFields,
+    },
+
+    /// FE13, the earliest of the four past trips kept.
+    register PastTrip4 {
+        address: 0xFE13,
+        access: RO,
+        fields: TripCodeFields,
+    },
+
+    /// FB07, the inverter series type: `vf_nc3::SERIES_TYPE` on a VF-nC3.
+    register SeriesType {
+        address: 0xFB07,
+        access: RO,
+        fields: fieldset SeriesTypeFields {
+            size-bytes: 2,
+
+            field code 15:0 -> uint,
+        }
+    },
+
+    /// FA20, communication command 2. Takes effect only while FA00's
+    /// command priority (bit 15) is set; the reserved bits must stay 0.
+    register Command2 {
+        address: 0xFA20,
+        access: WO,
+        fields: fieldset Command2Fields {
+            size-bytes: 2,
+
+            /// "Maximum deceleration forced stop" (manual, 7.1).
+            field maximum_deceleration_stop 7 -> bool,
+            /// Over-current stall level F185 instead of F601.
+            field stall_level2 12 -> bool,
+        }
+    },
+
+    /// FD42, inverter status 2. The other bits are undefined and unstable.
+    register Status2 {
+        address: 0xFD42,
+        access: RO,
+        fields: fieldset Status2Fields {
+            size-bytes: 2,
+
+            /// A maximum deceleration forced stop (`Command2`) is running.
+            field maximum_deceleration_stop 7 -> bool,
+            field acceleration_pattern2 8 -> bool,
+            field stall_level2 12 -> bool,
+        }
+    },
+
+    /// FD49, inverter status 3: where the drive is on its ramp. Bits 0–9
+    /// are undefined and unstable.
+    register Status3 {
+        address: 0xFD49,
+        access: RO,
+        fields: fieldset Status3Fields {
+            size-bytes: 2,
+
+            /// Running at a constant frequency.
+            field constant_speed 10 -> bool,
+            field healthy 11 -> bool,
+            /// Acceleration or deceleration completed (RCH, F102 its band).
+            field ramp_completed 12 -> bool,
+            /// The frequency set by F101 reached (RCHF, F102 its band).
+            field speed_reached 13 -> bool,
+            field accelerating 14 -> bool,
+            field decelerating 15 -> bool,
+        }
+    },
+
+    /// FE42: `Status2` as it was at the last trip.
+    register TripStatus2 {
+        address: 0xFE42,
+        access: RO,
+        fields: Status2Fields,
+    },
+
+    /// FE49: `Status3` as it was at the last trip.
+    register TripStatus3 {
+        address: 0xFE49,
+        access: RO,
+        fields: Status3Fields,
+    },
+
+    /// FE14, the cumulative operation time in hours.
+    register OperationHours {
+        address: 0xFE14,
+        access: RO,
+        fields: fieldset HoursFields {
+            size-bytes: 2,
+
+            field hours 15:0 -> uint,
+        }
+    },
+
+    /// FE80, the cumulative power-on time in hours.
+    register PowerOnHours {
+        address: 0xFE80,
+        access: RO,
+        fields: HoursFields,
+    },
+
+    /// FE70, the drive's rated current in 0.1 A: what FD03's % is of.
+    register RatedCurrent {
+        address: 0xFE70,
+        access: RO,
+        fields: fieldset RatedCurrentFields {
+            size-bytes: 2,
+
+            field current 15:0 -> uint as Current,
+        }
+    },
+
+    /// FE71, the drive's rated voltage in 0.1 V: what FD04's and FD05's %
+    /// are of.
+    register RatedVoltage {
+        address: 0xFE71,
+        access: RO,
+        fields: fieldset RatedVoltageFields {
+            size-bytes: 2,
+
+            field voltage 15:0 -> uint as Voltage,
+        },
+    },
+
+    /// FE79, the parts near the end of their life. Bits 4–15 are undefined
+    /// and unstable.
+    register PartLife {
+        address: 0xFE79,
+        access: RO,
+        fields: fieldset PartLifeFields {
+            size-bytes: 2,
+
+            field fan 0 -> bool,
+            field circuit_board 1 -> bool,
+            field main_circuit_capacitor 2 -> bool,
+            /// Cumulative operation time past F621.
+            field operation_time 3 -> bool,
+        }
+    },
+
+    /// FA03, the frequency set on the operation panel, LL–UL. Kept in EEPROM.
+    register PanelFrequency {
+        address: 0xFA03,
+        access: RW,
+        fields: FrequencyFields,
+    },
+
+    /// FA10: which keys the panel works from (manual, 7.3.2).
+    register PanelKeySelection {
+        address: 0xFA10,
+        access: RW,
+        fields: fieldset PanelKeySelectionFields {
+            size-bytes: 2,
+
+            /// The panel works from `ExternalKeys` (FA11) instead of its own
+            /// keys — the STOP key no longer stops the drive.
+            field external 0 -> bool,
+        },
+    },
+
+    /// FA11: the keys pressed, from the computer, while `PanelKeySelection`
+    /// is external.
+    register ExternalKeys {
+        address: 0xFA11,
+        access: RW,
+        fields: fieldset ExternalKeysFields {
+            size-bytes: 2,
+
+            field run 0 -> bool,
+            field stop 1 -> bool,
+            field up 2 -> bool,
+            field down 3 -> bool,
+            field mode 4 -> bool,
+            field enter 5 -> bool,
+            field easy 6 -> bool,
+            field local_remote 7 -> bool,
+        },
+    },
+
+    /// FA50: the output terminals driven from the computer.
+    register TerminalOutput {
+        address: 0xFA50,
+        access: RW,
+        fields: fieldset TerminalOutputFields {
+            size-bytes: 2,
+
+            /// To the output terminals set to functions 92/93 (F130, F132).
+            field data_output 0 -> bool,
+        },
+    },
+
+    /// FA51: the FM analog output in 0.1 %, 0–100.0 %, while FMSL = 18.
+    register AnalogOutput {
+        address: 0xFA51,
+        access: RW,
+        fields: fieldset AnalogOutputFields {
+            size-bytes: 2,
+
+            /// ‰ (0.1 %).
+            field permille 15:0 -> uint,
+        },
+    },
+
+    /// FA65: what the panel shows while F710 = 18 (manual, 7.3.1). Kept in
+    /// EEPROM, as are FA66–FA80.
+    register DisplaySelection {
+        address: 0xFA65,
+        access: RW,
+        fields: fieldset DisplaySelectionFields {
+            size-bytes: 2,
+
+            /// 0: the number (FA66–FA68), 1: ASCII data 1 (FA70–FA74), 2:
+            /// ASCII data 2 (FA75–FA79).
+            field source 15:0 -> uint,
+        },
+    },
+
+    /// FA66: the number shown, 0–9999.
+    register DisplayNumber {
+        address: 0xFA66,
+        access: RW,
+        fields: fieldset DisplayNumberFields {
+            size-bytes: 2,
+
+            field number 15:0 -> uint,
+        },
+    },
+
+    /// FA67: digits after the point, 0–2.
+    register DisplayDecimals {
+        address: 0xFA67,
+        access: RW,
+        fields: fieldset DisplayDecimalsFields {
+            size-bytes: 2,
+
+            field decimals 15:0 -> uint,
+        },
+    },
+
+    /// FA68: the Hz and % lamps with the number.
+    register DisplayUnit0 {
+        address: 0xFA68,
+        access: RW,
+        fields: fieldset DisplayUnitFields {
+            size-bytes: 2,
+
+            field hz 0 -> bool,
+            field percent 1 -> bool,
+        },
+    },
+
+    /// FA70–FA73: ASCII data 1, left to right.
+    register Ascii1Digit1 {
+        address: 0xFA70,
+        access: RW,
+        fields: fieldset AsciiDigitFields {
+            size-bytes: 2,
+
+            /// A character of the LED chart (manual, 7.3.1); bit 7 adds the dot.
+            field code 7:0 -> uint,
+        },
+    },
+
+    register Ascii1Digit2 {
+        address: 0xFA71,
+        access: RW,
+        fields: AsciiDigitFields,
+    },
+
+    register Ascii1Digit3 {
+        address: 0xFA72,
+        access: RW,
+        fields: AsciiDigitFields,
+    },
+
+    register Ascii1Digit4 {
+        address: 0xFA73,
+        access: RW,
+        fields: AsciiDigitFields,
+    },
+
+    /// FA74: the lamps with ASCII data 1.
+    register DisplayUnit1 {
+        address: 0xFA74,
+        access: RW,
+        fields: DisplayUnitFields,
+    },
+
+    /// FA75–FA78: ASCII data 2, left to right.
+    register Ascii2Digit1 {
+        address: 0xFA75,
+        access: RW,
+        fields: AsciiDigitFields,
+    },
+
+    register Ascii2Digit2 {
+        address: 0xFA76,
+        access: RW,
+        fields: AsciiDigitFields,
+    },
+
+    register Ascii2Digit3 {
+        address: 0xFA77,
+        access: RW,
+        fields: AsciiDigitFields,
+    },
+
+    register Ascii2Digit4 {
+        address: 0xFA78,
+        access: RW,
+        fields: AsciiDigitFields,
+    },
+
+    /// FA79: the lamps with ASCII data 2.
+    register DisplayUnit2 {
+        address: 0xFA79,
+        access: RW,
+        fields: DisplayUnitFields,
+    },
+
+    /// FA80: the block communication mode.
+    register BlockMode {
+        address: 0xFA80,
+        access: RW,
+        fields: fieldset BlockModeFields {
+            size-bytes: 2,
+
+            /// Block communication carries the LED data (FA70–FA74) instead of
+            /// F870–F879.
+            field led_display 0 -> bool,
+        },
+    },
+
+    /// FA87: write 1, read it back later — 0 means the drive has reset since.
+    register ResetInformation {
+        address: 0xFA87,
+        access: RW,
+        fields: fieldset ResetInformationFields {
+            size-bytes: 2,
+
+            /// Set by the computer; the drive clears it when it resets.
+            field marker 15:0 -> uint,
+        },
+    },
+
+    /// FB05, the inverter capacity code: `Capacity`.
+    register CapacityCode {
+        address: 0xFB05,
+        access: RO,
+        fields: fieldset CapacityCodeFields {
+            size-bytes: 2,
+
+            field code 15:0 -> uint,
+        },
+    },
+
+    /// FC00: the keys the panel works from now, its own or `ExternalKeys`.
+    register KeyMonitor {
+        address: 0xFC00,
+        access: RO,
+        fields: fieldset KeyMonitorFields {
+            size-bytes: 2,
+
+            field run 0 -> bool,
+            field stop 1 -> bool,
+            field up 2 -> bool,
+            field down 3 -> bool,
+            field mode 4 -> bool,
+            field enter 5 -> bool,
+            field easy 6 -> bool,
+            field local_remote 7 -> bool,
+            /// Set while the key data is valid.
+            field normal 15 -> bool,
+        },
+    },
+
+    /// FC01: the panel's own keys pressed.
+    register PanelKeys {
+        address: 0xFC01,
+        access: RO,
+        fields: fieldset PanelKeysFields {
+            size-bytes: 2,
+
+            field run 0 -> bool,
+            field stop 1 -> bool,
+            field up 2 -> bool,
+            field down 3 -> bool,
+            field mode 4 -> bool,
+            field enter 5 -> bool,
+            field easy 6 -> bool,
+        },
+    },
+
+    /// FD06, the input terminals on. Bits 5–15 are undefined.
+    register InputTerminals {
+        address: 0xFD06,
+        access: RO,
+        fields: fieldset InputTerminalsFields {
+            size-bytes: 2,
+
+            field f 0 -> bool,
+            field r 1 -> bool,
+            field s1 2 -> bool,
+            field s2 3 -> bool,
+            /// While F109 = 2 (VI as a logic input).
+            field vi 4 -> bool,
+        },
+    },
+
+    /// FE06: `InputTerminals` as it was at the last trip.
+    register TripInputTerminals {
+        address: 0xFE06,
+        access: RO,
+        fields: InputTerminalsFields,
+    },
+
+    /// FD07, the output terminals on. Bit 1 and 3–15 are undefined.
+    register OutputTerminals {
+        address: 0xFD07,
+        access: RO,
+        fields: fieldset OutputTerminalsFields {
+            size-bytes: 2,
+
+            field out 0 -> bool,
+            field fl 2 -> bool,
+        },
+    },
+
+    /// FE07: `OutputTerminals` as it was at the last trip.
+    register TripOutputTerminals {
+        address: 0xFE07,
+        access: RO,
+        fields: OutputTerminalsFields,
+    },
+
+    /// FD15, the output frequency after slip compensation.
+    register CompensatedFrequency {
+        address: 0xFD15,
+        access: RO,
+        fields: FrequencyFields,
+    },
+
+    /// FE15: `CompensatedFrequency` as it was at the last trip.
+    register TripCompensatedFrequency {
+        address: 0xFE15,
+        access: RO,
+        fields: FrequencyFields,
+    },
+
+    /// FD16, the motor speed the drive estimates, as a frequency.
+    register EstimatedSpeed {
+        address: 0xFD16,
+        access: RO,
+        fields: FrequencyFields,
+    },
+
+    /// FE16: `EstimatedSpeed` as it was at the last trip.
+    register TripEstimatedSpeed {
+        address: 0xFE16,
+        access: RO,
+        fields: FrequencyFields,
+    },
+
+    /// FD18, the torque in % of the motor's rated torque.
+    register Torque {
+        address: 0xFD18,
+        access: RO,
+        fields: fieldset SignedPercentFields {
+            size-bytes: 2,
+
+            /// Negative while regenerating.
+            field percent 15:0 -> uint as SignedPercent,
+        },
+    },
+
+    /// FE18: `Torque` as it was at the last trip.
+    register TripTorque {
+        address: 0xFE18,
+        access: RO,
+        fields: SignedPercentFields,
+    },
+
+    /// FD20, the torque current in %.
+    register TorqueCurrent {
+        address: 0xFD20,
+        access: RO,
+        fields: SignedPercentFields,
+    },
+
+    /// FE20: `TorqueCurrent` as it was at the last trip.
+    register TripTorqueCurrent {
+        address: 0xFE20,
+        access: RO,
+        fields: SignedPercentFields,
+    },
+
+    /// FD22, the PID feedback.
+    register PidFeedback {
+        address: 0xFD22,
+        access: RO,
+        fields: FrequencyFields,
+    },
+
+    /// FE22: `PidFeedback` as it was at the last trip.
+    register TripPidFeedback {
+        address: 0xFE22,
+        access: RO,
+        fields: FrequencyFields,
+    },
+
+    /// FD23, the motor overload factor (OL2): 100 % trips.
+    register MotorOverload {
+        address: 0xFD23,
+        access: RO,
+        fields: PercentFields,
+    },
+
+    /// FE23: `MotorOverload` as it was at the last trip.
+    register TripMotorOverload {
+        address: 0xFE23,
+        access: RO,
+        fields: PercentFields,
+    },
+
+    /// FD24, the inverter overload factor (OL1): 100 % trips.
+    register InverterOverload {
+        address: 0xFD24,
+        access: RO,
+        fields: PercentFields,
+    },
+
+    /// FE24: `InverterOverload` as it was at the last trip.
+    register TripInverterOverload {
+        address: 0xFE24,
+        access: RO,
+        fields: PercentFields,
+    },
+
+    /// FD26, the motor load factor in whole %.
+    register MotorLoad {
+        address: 0xFD26,
+        access: RO,
+        fields: fieldset WholePercentFields {
+            size-bytes: 2,
+
+            field percent 15:0 -> uint,
+        },
+    },
+
+    /// FE26: `MotorLoad` as it was at the last trip.
+    register TripMotorLoad {
+        address: 0xFE26,
+        access: RO,
+        fields: WholePercentFields,
+    },
+
+    /// FD27, the inverter load factor in whole %.
+    register InverterLoad {
+        address: 0xFD27,
+        access: RO,
+        fields: WholePercentFields,
+    },
+
+    /// FE27: `InverterLoad` as it was at the last trip.
+    register TripInverterLoad {
+        address: 0xFE27,
+        access: RO,
+        fields: WholePercentFields,
+    },
+
+    /// FD29, the input power in 0.01 kW.
+    register InputPower {
+        address: 0xFD29,
+        access: RO,
+        fields: fieldset PowerFields {
+            size-bytes: 2,
+
+            field power 15:0 -> uint as Power,
+        },
+    },
+
+    /// FE29: `InputPower` as it was at the last trip.
+    register TripInputPower {
+        address: 0xFE29,
+        access: RO,
+        fields: PowerFields,
+    },
+
+    /// FD30, the output power in 0.01 kW.
+    register OutputPower {
+        address: 0xFD30,
+        access: RO,
+        fields: PowerFields,
+    },
+
+    /// FE30: `OutputPower` as it was at the last trip.
+    register TripOutputPower {
+        address: 0xFE30,
+        access: RO,
+        fields: PowerFields,
+    },
+
+    /// FD45, where run commands come from now: `CommandSource`.
+    register CommandSource {
+        address: 0xFD45,
+        access: RO,
+        fields: fieldset SourceFields {
+            size-bytes: 2,
+
+            field code 15:0 -> uint,
+        },
+    },
+
+    /// FE45: `CommandSource` as it was at the last trip.
+    register TripCommandSource {
+        address: 0xFE45,
+        access: RO,
+        fields: SourceFields,
+    },
+
+    /// FD46, where the frequency comes from now: `FrequencySource`.
+    register FrequencySource {
+        address: 0xFD46,
+        access: RO,
+        fields: SourceFields,
+    },
+
+    /// FE46: `FrequencySource` as it was at the last trip.
+    register TripFrequencySource {
+        address: 0xFE46,
+        access: RO,
+        fields: SourceFields,
+    },
+
+    /// FE35, the VI terminal input, 0–100.00 %.
+    register ViInput {
+        address: 0xFE35,
+        access: RO,
+        fields: PercentFields,
+    },
+
+    /// FE08, the application CPU's firmware version.
+    register CpuVersion1 {
+        address: 0xFE08,
+        access: RO,
+        fields: fieldset VersionFields {
+            size-bytes: 2,
+
+            field version 15:0 -> uint,
+        },
+    },
+
+    /// FE73, the motor CPU's firmware version.
+    register CpuVersion2 {
+        address: 0xFE73,
+        access: RO,
+        fields: VersionFields,
+    },
+
+    /// FC90, the trip code of the current trip; 0 without one.
+    register TripCode {
+        address: 0xFC90,
+        access: RO,
+        fields: fieldset TripCodeFields {
+            size-bytes: 2,
+
+            field code 15:0 -> uint as TripCode,
+        }
+    },
+
+    /// FC91, alarm information 1: warnings that don't trip the drive.
+    /// Bits 8, 9, 11 and 12 are undefined and unstable — the manual says
+    /// not to judge by them.
+    register Alarm {
+        address: 0xFC91,
+        access: RO,
+        fields: fieldset AlarmFields {
+            size-bytes: 2,
+
+            /// Panel: c flickering.
+            field overcurrent 0 -> bool,
+            /// Panel: l flickering.
+            field inverter_overload 1 -> bool,
+            /// Panel: l flickering.
+            field motor_overload 2 -> bool,
+            /// Panel: h flickering.
+            field overheat 3 -> bool,
+            /// Panel: p flickering.
+            field overvoltage 4 -> bool,
+            field main_circuit_undervoltage 5 -> bool,
+            /// Panel: l flickering.
+            field main_device_overheat 6 -> bool,
+            field low_current 7 -> bool,
+            /// Cumulative operation time past F621.
+            field operation_time 10 -> bool,
+            /// Panel: moff flickering.
+            field main_circuit_undervoltage_stop 13 -> bool,
+            /// Decelerating to a stop after a momentary power failure (F302).
+            field power_failure_stop 14 -> bool,
+            /// Stopping after running at the lower limit frequency too long
+            /// (F256).
+            field lower_limit_stop 15 -> bool,
+        }
+    },
+
+    /// FC92, alarm information 2. Bits 0, 1, 5, 6 and 8–15 are undefined
+    /// and unstable.
+    register Alarm2 {
+        address: 0xFC92,
+        access: RO,
+        fields: fieldset Alarm2Fields {
+            size-bytes: 2,
+
+            /// A part's life is near its end: which one is FE79.
+            field part_life 2 -> bool,
+            /// F615–F619.
+            field overtorque 3 -> bool,
+            /// Panel: olm.
+            field overload_stall 4 -> bool,
+            /// Panel: a-05.
+            field output_frequency_upper_limit 7 -> bool,
+        }
+    },
+
+
+    // ── Parameters (instruction manual E6581595, 11. Table of parameters) ──
+    // Writing one stores it in RAM and EEPROM (about 10,000 writes each).
+
+    /// AUF (0093): guidance function, default 0. Not writable while running (11.8).
+    register GuidanceFunction {
+        address: 0x0093,
+        fields: fieldset GuidanceFunctionFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum GuidanceFunctionValue -> u16 {
+                /// '0: -' in the manual: none.
+                Nothing: 0,
+                /// Preset speed guidance.
+                PresetSpeed: 2,
+                /// Analog signal operation guidance.
+                AnalogSignal: 3,
+                /// Motor 1 & 2 switching operation guidance.
+                Motor1And2Switching: 4,
+                /// Motor constant setting guidance.
+                MotorConstants: 5,
+            },
+        }
+    },
+
+    /// AU1 (0000): automatic acceleration/deceleration, default 0. Not writable while running
+    /// (11.8).
+    register AutomaticAccelerationDeceleration {
+        address: 0x0000,
+        fields: fieldset AutomaticAccelerationDecelerationFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum AutomaticAccelerationDecelerationValue -> u16 {
+                /// Manual setting.
+                Disabled: 0,
+                Automatic: 1,
+                /// Automatic only at acceleration.
+                AccelerationOnly: 2,
+            },
+        }
+    },
+
+    /// AU2 (0001): torque boost setting macro function, default 0. Not writable while running
+    /// (11.8).
+    register TorqueBoostMacro {
+        address: 0x0001,
+        fields: fieldset TorqueBoostMacroFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum TorqueBoostMacroValue -> u16 {
+                /// '0: -' in the manual: none.
+                Nothing: 0,
+                /// Automatic torque boost + auto-tuning.
+                AutomaticTorqueBoost: 1,
+                /// Vector control + auto-tuning.
+                VectorControl: 2,
+                /// Energy saving + auto-tuning.
+                EnergySaving: 3,
+            },
+        }
+    },
+
+    /// CMOD (0003): command mode selection, default 1. Not writable while running (11.8). Writable
+    /// while running when F736 = 0.
+    register CommandMode {
+        address: 0x0003,
+        fields: fieldset CommandModeFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum CommandModeValue -> u16 {
+                /// Terminal board.
+                Terminals: 0,
+                /// Panel keypad, extension panel included.
+                Panel: 1,
+                /// RS485 communication.
+                Rs485: 2,
+            },
+        }
+    },
+
+    /// FMOD (0004): frequency setting mode selection, default 2. Not writable while running (11.8).
+    /// Writable while running when F736 = 0. With an extension panel setting the frequency, FMOD is
+    /// 1 or 2.
+    register FrequencySettingMode {
+        address: 0x0004,
+        fields: fieldset FrequencySettingModeFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum FrequencySettingModeValue -> u16 {
+                /// Terminal board VI.
+                TerminalVi: 0,
+                /// Setting dial 1 (press in center to save).
+                SettingDial1: 1,
+                /// Setting dial 2 (saved even if power is off).
+                SettingDial2: 2,
+                /// RS485 communication.
+                Rs485: 3,
+                /// UP/DOWN from external logic input.
+                UpDown: 5,
+            },
+        }
+    },
+
+    /// FMSL (0005): meter selection, default 0. Writable while running.
+    register MeterSelection {
+        address: 0x0005,
+        fields: fieldset MeterSelectionFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum MeterSelectionValue -> u16 {
+                OutputFrequency: 0,
+                OutputCurrent: 1,
+                /// Frequency command value.
+                FrequencyCommand: 2,
+                /// Input voltage (DC detection).
+                InputVoltage: 3,
+                /// Output voltage (command value).
+                OutputVoltage: 4,
+                StatorFrequency: 12,
+                /// VI input value.
+                ViInput: 13,
+                /// Fixed output 1 (output current 100 % equivalent).
+                FixedOutput1: 15,
+                /// Fixed output 2 (output current 50 % equivalent).
+                FixedOutput2: 16,
+                /// Fixed output 3 (other than the output current).
+                FixedOutput3: 17,
+                /// RS485 communication data.
+                Rs485Data: 18,
+                /// For adjustments (set value is displayed).
+                Adjustment: 19,
+            },
+        }
+    },
+
+    /// FM (0006): meter adjustment gain, no setting unit given, range not given, no default given.
+    /// Writable while running.
+    /// The manual gives no unit, range or default for it (all '-').
+    register MeterAdjustmentGain {
+        address: 0x0006,
+        fields: fieldset WholeNumberFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint,
+        }
+    },
+
+    /// FR (0008): forward/reverse run selection (panel keypad), default 0. Writable while running.
+    register PanelRunDirection {
+        address: 0x0008,
+        fields: fieldset PanelRunDirectionFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum PanelRunDirectionValue -> u16 {
+                Forward: 0,
+                Reverse: 1,
+                /// Forward run, F/R switching on the extension panel.
+                ForwardSwitchable: 2,
+                /// Reverse run, F/R switching on the extension panel.
+                ReverseSwitchable: 3,
+            },
+        }
+    },
+
+    /// ACC (0009): acceleration time 1, in s steps of 0.1 (comm unit; panel 0.1), range 0.0–3000,
+    /// default 10.0. Writable while running.
+    register AccelerationTime1 {
+        address: 0x0009,
+        fields: fieldset TenthsFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint,
+        }
+    },
+
+    /// DEC (0010): deceleration time 1, in s steps of 0.1 (comm unit; panel 0.1), range 0.0–3000,
+    /// default 10.0. Writable while running.
+    register DecelerationTime1 {
+        address: 0x0010,
+        fields: TenthsFields,
+    },
+
+    /// FH (0011): maximum frequency, in Hz steps of 0.01 (comm unit; panel 0.1), range 30.0–400.0,
+    /// default by setup menu (11.5): 80.0 JP, 60.0 NA, 50.0 Asia/EU. Not writable while running
+    /// (11.8).
+    register MaximumFrequency {
+        address: 0x0011,
+        fields: fieldset CentihertzFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint,
+        }
+    },
+
+    /// UL (0012): upper limit frequency, in Hz steps of 0.01 (comm unit; panel 0.1), range 0.5–FH,
+    /// default by setup menu (11.5): 60.0 JP/NA, 50.0 Asia/EU. Writable while running.
+    register UpperLimitFrequency {
+        address: 0x0012,
+        fields: CentihertzFields,
+    },
+
+    /// LL (0013): lower limit frequency, in Hz steps of 0.01 (comm unit; panel 0.1), range 0.0–UL,
+    /// default 0.0. Writable while running.
+    register LowerLimitFrequency {
+        address: 0x0013,
+        fields: CentihertzFields,
+    },
+
+    /// VL (0014): base frequency 1, in Hz steps of 0.01 (comm unit; panel 0.1), range 20.0–400.0,
+    /// default by setup menu (11.5): 60.0 JP/NA, 50.0 Asia/EU. Writable while running.
+    register BaseFrequency1 {
+        address: 0x0014,
+        fields: CentihertzFields,
+    },
+
+    /// VLV (0409): base frequency voltage 1, in V steps of 0.1 (comm unit; panel 1), range 50–330,
+    /// default by setup menu (11.5): 200 JP, 230 NA/Asia/EU. Writable while running.
+    register BaseFrequencyVoltage1 {
+        address: 0x0409,
+        fields: fieldset TenthVoltFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint,
+        }
+    },
+
+    /// PT (0015): V/F control mode selection, default 0. Not writable while running (11.8).
+    register VfControlMode {
+        address: 0x0015,
+        fields: fieldset VfControlModeFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum VfControlModeValue -> u16 {
+                /// V/F constant.
+                Constant: 0,
+                VariableTorque: 1,
+                /// Automatic torque boost control.
+                AutomaticTorqueBoost: 2,
+                /// Vector control.
+                Vector: 3,
+                EnergySaving: 4,
+            },
+        }
+    },
+
+    /// VB (0016): torque boost value 1, in % steps of 0.1 (comm unit; panel 0.1), range 0.0–30.0,
+    /// default by inverter rating (11.4). Writable while running.
+    register TorqueBoost1 {
+        address: 0x0016,
+        fields: fieldset TenthPercentFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint,
+        }
+    },
+
+    /// THR (0600): motor electronic-thermal protection level 1, in % (A) steps of 1 (comm unit;
+    /// panel 1), range 10–100, default 100. Writable while running.
+    register MotorThermalLevel1 {
+        address: 0x0600,
+        fields: fieldset WholePercentStepFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint,
+        }
+    },
+
+    /// OLM (0017): electronic-thermal protection characteristic selection, default 0. Writable
+    /// while running.
+    register ElectronicThermalCharacteristic {
+        address: 0x0017,
+        fields: fieldset ElectronicThermalCharacteristicFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum ElectronicThermalCharacteristicValue -> u16 {
+                /// Standard motor: overload protection on, OL stall off.
+                StandardOverload: 0,
+                /// Standard motor: overload protection on, OL stall on.
+                StandardOverloadStall: 1,
+                /// Standard motor: overload protection off, OL stall off.
+                StandardNone: 2,
+                /// Standard motor: overload protection off, OL stall on.
+                StandardStall: 3,
+                /// VF motor: overload protection on, OL stall off.
+                VfOverload: 4,
+                /// VF motor: overload protection on, OL stall on.
+                VfOverloadStall: 5,
+                /// VF motor: overload protection off, OL stall off.
+                VfNone: 6,
+                /// VF motor: overload protection off, OL stall on.
+                VfStall: 7,
+            },
+        }
+    },
+
+    /// SR1 (0018): preset-speed frequency 1, in Hz steps of 0.01 (comm unit; panel 0.1), range LL–UL,
+    /// default 0.0. Writable while running.
+    register PresetSpeed1 {
+        address: 0x0018,
+        fields: CentihertzFields,
+    },
+
+    /// SR2 (0019): preset-speed frequency 2, in Hz steps of 0.01 (comm unit; panel 0.1), range LL–UL,
+    /// default 0.0. Writable while running.
+    register PresetSpeed2 {
+        address: 0x0019,
+        fields: CentihertzFields,
+    },
+
+    /// SR3 (0020): preset-speed frequency 3, in Hz steps of 0.01 (comm unit; panel 0.1), range LL–UL,
+    /// default 0.0. Writable while running.
+    register PresetSpeed3 {
+        address: 0x0020,
+        fields: CentihertzFields,
+    },
+
+    /// SR4 (0021): preset-speed frequency 4, in Hz steps of 0.01 (comm unit; panel 0.1), range LL–UL,
+    /// default 0.0. Writable while running.
+    register PresetSpeed4 {
+        address: 0x0021,
+        fields: CentihertzFields,
+    },
+
+    /// SR5 (0022): preset-speed frequency 5, in Hz steps of 0.01 (comm unit; panel 0.1), range LL–UL,
+    /// default 0.0. Writable while running.
+    register PresetSpeed5 {
+        address: 0x0022,
+        fields: CentihertzFields,
+    },
+
+    /// SR6 (0023): preset-speed frequency 6, in Hz steps of 0.01 (comm unit; panel 0.1), range LL–UL,
+    /// default 0.0. Writable while running.
+    register PresetSpeed6 {
+        address: 0x0023,
+        fields: CentihertzFields,
+    },
+
+    /// SR7 (0024): preset-speed frequency 7, in Hz steps of 0.01 (comm unit; panel 0.1), range LL–UL,
+    /// default 0.0. Writable while running.
+    register PresetSpeed7 {
+        address: 0x0024,
+        fields: CentihertzFields,
+    },
+
+    /// TYP (0007): default setting, default 0. Not writable while running (11.8).
+    register DefaultSetting {
+        address: 0x0007,
+        fields: fieldset DefaultSettingFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum DefaultSettingValue -> u16 {
+                /// '0: -' in the manual: none.
+                Nothing: 0,
+                /// 50 Hz default setting.
+                Defaults50Hz: 1,
+                /// 60 Hz default setting.
+                Defaults60Hz: 2,
+                /// Default setting 1 (initialization).
+                Initialization: 3,
+                /// Trip record clear.
+                ClearTripRecord: 4,
+                /// Cumulative operation time clear.
+                ClearOperationTime: 5,
+                /// Initialization of type information.
+                InitializeTypeInformation: 6,
+                /// Save user setting parameters.
+                SaveUserParameters: 7,
+                /// Load user setting parameters.
+                LoadUserParameters: 8,
+                /// Cumulative fan operation time record clear.
+                ClearFanOperationTime: 9,
+                /// Default setting 2 (complete initialization).
+                CompleteInitialization: 13,
+            },
+        }
+    },
+
+    /// SET (0099): checking the region setting, default by setup menu (11.5). Not writable while
+    /// running (11.8).
+    register RegionSetting {
+        address: 0x0099,
+        fields: fieldset RegionSettingFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum RegionSettingValue -> u16 {
+                /// Start the setup menu (to re-select the region).
+                StartSetupMenu: 0,
+                /// Read only.
+                Japan: 1,
+                /// Read only.
+                NorthAmerica: 2,
+                /// Read only.
+                Asia: 3,
+                /// Read only.
+                Europe: 4,
+            },
+        }
+    },
+
+    /// PSEL (0050): EASY key mode selection, default 0. Writable while running.
+    register EasyKeyMode {
+        address: 0x0050,
+        fields: fieldset EasyKeyModeFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum EasyKeyModeValue -> u16 {
+                /// Standard setting mode at power on.
+                StandardAtPowerOn: 0,
+                /// Easy setting mode at power on.
+                EasyAtPowerOn: 1,
+                /// Easy setting mode only.
+                EasyOnly: 2,
+            },
+        }
+    },
+
+    /// F100 (0100): low-speed signal output frequency, in Hz steps of 0.01 (comm unit; panel 0.1),
+    /// range 0.0–FH, default 0.0. Writable while running.
+    register LowSpeedSignalFrequency {
+        address: 0x0100,
+        fields: CentihertzFields,
+    },
+
+    /// F101 (0101): speed reach setting frequency, in Hz steps of 0.01 (comm unit; panel 0.1),
+    /// range 0.0–FH, default 0.0. Writable while running.
+    register SpeedReachFrequency {
+        address: 0x0101,
+        fields: CentihertzFields,
+    },
+
+    /// F102 (0102): speed reach detection band, in Hz steps of 0.01 (comm unit; panel 0.1), range
+    /// 0.0–FH, default 2.5. Writable while running.
+    register SpeedReachBand {
+        address: 0x0102,
+        fields: CentihertzFields,
+    },
+
+    /// F105 (0105): priority selection (both F and R are ON), default 1. Not writable while running
+    /// (11.8).
+    register BothDirectionsPriority {
+        address: 0x0105,
+        fields: fieldset BothDirectionsPriorityFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum BothDirectionsPriorityValue -> u16 {
+                Reverse: 0,
+                SlowdownStop: 1,
+            },
+        }
+    },
+
+    /// F108 (0108): always active function selection 1, input terminal function number (11.6), in
+    /// steps of 1 (comm unit; panel 1), range 0–7, 10–123, default 0 (no function). Not writable
+    /// while running (11.8).
+    /// FIXME: the manual prints '0-7, 10-123' and under it '7, 8: -' (7 is STN, 8 RES in 11.6);
+    /// whether the drive takes 7 and 8 is unchecked
+    register AlwaysActiveFunction1 {
+        address: 0x0108,
+        fields: WholeNumberFields,
+    },
+
+    /// F109 (0109): analog/logic input selection (VI terminal), default 0. Not writable while
+    /// running (11.8).
+    register ViInputSelection {
+        address: 0x0109,
+        fields: fieldset ViInputSelectionFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum ViInputSelectionValue -> u16 {
+                /// Voltage signal input (0–10 V).
+                Voltage10V: 0,
+                /// Current signal input (4–20 mA).
+                Current20mA: 1,
+                /// Logic input.
+                Logic: 2,
+                /// Voltage signal input (0–5 V).
+                Voltage5V: 3,
+            },
+        }
+    },
+
+    /// F110 (0110): always active function selection 2, input terminal function number (11.6), in
+    /// steps of 1 (comm unit; panel 1), range 0–7, 10–123, default 6 (ST). Not writable while
+    /// running (11.8).
+    /// FIXME: the manual prints '0-7, 10-123' and under it '7, 8: -' (7 is STN, 8 RES in 11.6);
+    /// whether the drive takes 7 and 8 is unchecked
+    register AlwaysActiveFunction2 {
+        address: 0x0110,
+        fields: WholeNumberFields,
+    },
+
+    /// F111 (0111): input terminal selection 1A (F), input terminal function number (11.6), in
+    /// steps of 1 (comm unit; panel 1), range 0–201, default 2 (F). Not writable while running
+    /// (11.8).
+    register InputTerminal1A {
+        address: 0x0111,
+        fields: WholeNumberFields,
+    },
+
+    /// F112 (0112): input terminal selection 2A (R), input terminal function number (11.6), in
+    /// steps of 1 (comm unit; panel 1), range 0–201, default 4 (R). Not writable while running
+    /// (11.8).
+    register InputTerminal2A {
+        address: 0x0112,
+        fields: WholeNumberFields,
+    },
+
+    /// F113 (0113): input terminal selection 3A (S1), input terminal function number (11.6), in
+    /// steps of 1 (comm unit; panel 1), range 0–201, default 10 (SS1). Not writable while running
+    /// (11.8).
+    register InputTerminal3A {
+        address: 0x0113,
+        fields: WholeNumberFields,
+    },
+
+    /// F114 (0114): input terminal selection 4A (S2), input terminal function number (11.6), in
+    /// steps of 1 (comm unit; panel 1), range 0–201, default 12 (SS2). Not writable while running
+    /// (11.8).
+    register InputTerminal4A {
+        address: 0x0114,
+        fields: WholeNumberFields,
+    },
+
+    /// F115 (0115): input terminal selection 5 (VI), input terminal function number (11.6), in
+    /// steps of 1 (comm unit; panel 1), range 8–55, default 14 (SS3). Not writable while running
+    /// (11.8).
+    register InputTerminal5 {
+        address: 0x0115,
+        fields: WholeNumberFields,
+    },
+
+    /// F127 (0127): sink/source switching, default by setup menu (11.5): 0 JP/NA/Asia, 100 EU. Not
+    /// writable while running (11.8). 1–99, 101–199, 201–255 are invalid.
+    register SinkSource {
+        address: 0x0127,
+        fields: fieldset SinkSourceFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum SinkSourceValue -> u16 {
+                /// Sink, internal power supply.
+                SinkInternal: 0,
+                Source: 100,
+                /// Sink, external power supply.
+                SinkExternal: 200,
+            },
+        }
+    },
+
+    /// F130 (0130): output terminal selection 1A (OUT), output terminal function number (11.7), in
+    /// steps of 1 (comm unit; panel 1), range 0–255, default 4 (LOW). Not writable while running
+    /// (11.8).
+    register OutputTerminal1A {
+        address: 0x0130,
+        fields: WholeNumberFields,
+    },
+
+    /// F132 (0132): output terminal selection 2 (FL), output terminal function number (11.7), in
+    /// steps of 1 (comm unit; panel 1), range 0–255, default 10 (FL). Not writable while running
+    /// (11.8).
+    register OutputTerminal2 {
+        address: 0x0132,
+        fields: WholeNumberFields,
+    },
+
+    /// F137 (0137): output terminal selection 1B (OUT), output terminal function number (11.7), in
+    /// steps of 1 (comm unit; panel 1), range 0–255, default 255 (always ON). Not writable while
+    /// running (11.8).
+    register OutputTerminal1B {
+        address: 0x0137,
+        fields: WholeNumberFields,
+    },
+
+    /// F139 (0139): output terminal logic selection (OUT), default 0. Not writable while running
+    /// (11.8).
+    register OutputTerminalLogic {
+        address: 0x0139,
+        fields: fieldset OutputTerminalLogicFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum OutputTerminalLogicValue -> u16 {
+                /// F130 and F137.
+                And: 0,
+                /// F130 or F137.
+                Or: 1,
+            },
+        }
+    },
+
+    /// F144 (0144): factory specific coefficient 1A, manufacturer setting, do not change, no
+    /// setting unit given, range not given, no default given. Not writable while running (11.8).
+    register FactoryCoefficient1A {
+        address: 0x0144,
+        fields: WholeNumberFields,
+    },
+
+    /// F151 (0151): input terminal selection 1B (F), input terminal function number (11.6), in
+    /// steps of 1 (comm unit; panel 1), range 0–201, default 0. Not writable while running (11.8).
+    register InputTerminal1B {
+        address: 0x0151,
+        fields: WholeNumberFields,
+    },
+
+    /// F152 (0152): input terminal selection 2B (R), input terminal function number (11.6), in
+    /// steps of 1 (comm unit; panel 1), range 0–201, default 0. Not writable while running (11.8).
+    register InputTerminal2B {
+        address: 0x0152,
+        fields: WholeNumberFields,
+    },
+
+    /// F153 (0153): input terminal selection 3B (S1), input terminal function number (11.6), in
+    /// steps of 1 (comm unit; panel 1), range 0–201, default 0. Not writable while running (11.8).
+    register InputTerminal3B {
+        address: 0x0153,
+        fields: WholeNumberFields,
+    },
+
+    /// F154 (0154): input terminal selection 4B (S2), input terminal function number (11.6), in
+    /// steps of 1 (comm unit; panel 1), range 0–201, default 0. Not writable while running (11.8).
+    register InputTerminal4B {
+        address: 0x0154,
+        fields: WholeNumberFields,
+    },
+
+    /// F155 (0155): input terminal selection 1C (F), input terminal function number (11.6), in
+    /// steps of 1 (comm unit; panel 1), range 0–201, default 0. Not writable while running (11.8).
+    register InputTerminal1C {
+        address: 0x0155,
+        fields: WholeNumberFields,
+    },
+
+    /// F156 (0156): input terminal selection 2C (R), input terminal function number (11.6), in
+    /// steps of 1 (comm unit; panel 1), range 0–201, default 0. Not writable while running (11.8).
+    register InputTerminal2C {
+        address: 0x0156,
+        fields: WholeNumberFields,
+    },
+
+    /// F170 (0170): base frequency 2, in Hz steps of 0.01 (comm unit; panel 0.1), range 20.0–400.0,
+    /// default by setup menu (11.5): 60.0 JP/NA, 50.0 Asia/EU. Writable while running.
+    register BaseFrequency2 {
+        address: 0x0170,
+        fields: CentihertzFields,
+    },
+
+    /// F171 (0171): base frequency voltage 2, in V steps of 0.1 (comm unit; panel 1), range 50–330,
+    /// default by setup menu (11.5): 200 JP, 230 NA/Asia/EU. Writable while running.
+    register BaseFrequencyVoltage2 {
+        address: 0x0171,
+        fields: TenthVoltFields,
+    },
+
+    /// F172 (0172): torque boost value 2, in % steps of 0.1 (comm unit; panel 0.1), range 0.0–30.0,
+    /// default by inverter rating (11.4). Writable while running.
+    register TorqueBoost2 {
+        address: 0x0172,
+        fields: TenthPercentFields,
+    },
+
+    /// F173 (0173): motor electronic-thermal protection level 2, in % (A) steps of 1 (comm unit;
+    /// panel 1), range 10–100, default 100. Writable while running.
+    register MotorThermalLevel2 {
+        address: 0x0173,
+        fields: WholePercentStepFields,
+    },
+
+    /// F185 (0185): stall prevention level 2, in % (A) steps of 1 (comm unit; panel 1), range
+    /// 10–199, 200: disabled, default 150. Writable while running.
+    register StallPreventionLevel2 {
+        address: 0x0185,
+        fields: WholePercentStepFields,
+    },
+
+    /// F201 (0201): VI input point 1 setting, in % steps of 1 (comm unit; panel 1), range 0–100,
+    /// default 0. Writable while running.
+    register ViPoint1 {
+        address: 0x0201,
+        fields: WholePercentStepFields,
+    },
+
+    /// F202 (0202): VI input point 1 frequency, in Hz steps of 0.01 (comm unit; panel 0.1), range
+    /// 0.0–400.0, default 0.0. Writable while running.
+    register ViPoint1Frequency {
+        address: 0x0202,
+        fields: CentihertzFields,
+    },
+
+    /// F203 (0203): VI input point 2 setting, in % steps of 1 (comm unit; panel 1), range 0–100,
+    /// default 100. Writable while running.
+    register ViPoint2 {
+        address: 0x0203,
+        fields: WholePercentStepFields,
+    },
+
+    /// F204 (0204): VI input point 2 frequency, in Hz steps of 0.01 (comm unit; panel 0.1), range
+    /// 0.0–400.0, default by setup menu (11.5): 60.0 JP/NA, 50.0 Asia/EU. Writable while running.
+    register ViPoint2Frequency {
+        address: 0x0204,
+        fields: CentihertzFields,
+    },
+
+    /// F209 (0209): analog input filter, in ms steps of 1 (comm unit; panel 1), range 4–1000,
+    /// default 64. Writable while running.
+    register AnalogInputFilter {
+        address: 0x0209,
+        fields: fieldset AnalogInputFilterFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint,
+        }
+    },
+
+    /// F240 (0240): starting frequency, in Hz steps of 0.01 (comm unit; panel 0.1), range 0.1–10.0,
+    /// default 0.5. Writable while running.
+    register StartingFrequency {
+        address: 0x0240,
+        fields: CentihertzFields,
+    },
+
+    /// F241 (0241): operation starting frequency, in Hz steps of 0.01 (comm unit; panel 0.1), range
+    /// 0.0–FH, default 0.0. Writable while running.
+    register OperationStartingFrequency {
+        address: 0x0241,
+        fields: CentihertzFields,
+    },
+
+    /// F242 (0242): operation starting frequency hysteresis, in Hz steps of 0.01 (comm unit; panel
+    /// 0.1), range 0.0–FH, default 0.0. Writable while running.
+    register OperationStartingHysteresis {
+        address: 0x0242,
+        fields: CentihertzFields,
+    },
+
+    /// F249 (0249): factory specific coefficient 2A, manufacturer setting, do not change, no
+    /// setting unit given, range not given, no default given. Writable while running.
+    register FactoryCoefficient2A {
+        address: 0x0249,
+        fields: WholeNumberFields,
+    },
+
+    /// F250 (0250): DC braking starting frequency, in Hz steps of 0.01 (comm unit; panel 0.1),
+    /// range 0.0–FH, default 0.0. Writable while running.
+    register DcBrakingFrequency {
+        address: 0x0250,
+        fields: CentihertzFields,
+    },
+
+    /// F251 (0251): DC braking current, in % (A) steps of 1 (comm unit; panel 1), range 0–100,
+    /// default 50. Writable while running.
+    register DcBrakingCurrent {
+        address: 0x0251,
+        fields: WholePercentStepFields,
+    },
+
+    /// F252 (0252): DC braking time, in s steps of 0.1 (comm unit; panel 0.1), range 0.0–25.5,
+    /// default 1.0. Writable while running.
+    register DcBrakingTime {
+        address: 0x0252,
+        fields: TenthsFields,
+    },
+
+    /// F256 (0256): time limit for lower-limit frequency operation, in s steps of 0.1 (comm unit;
+    /// panel 0.1), range 0: disabled, 0.1–600.0, default 0.0. Writable while running.
+    register LowerLimitTimeLimit {
+        address: 0x0256,
+        fields: TenthsFields,
+    },
+
+    /// F264 (0264): external logic input UP response time, in s steps of 0.1 (comm unit; panel
+    /// 0.1), range 0.0–10.0, default 0.1. Writable while running.
+    register UpResponseTime {
+        address: 0x0264,
+        fields: TenthsFields,
+    },
+
+    /// F265 (0265): external logic input UP frequency steps, in Hz steps of 0.01 (comm unit; panel
+    /// 0.1), range 0.0–FH, default 0.1. Writable while running.
+    register UpFrequencyStep {
+        address: 0x0265,
+        fields: CentihertzFields,
+    },
+
+    /// F266 (0266): external logic input DOWN response time, in s steps of 0.1 (comm unit; panel
+    /// 0.1), range 0.0–10.0, default 0.1. Writable while running.
+    register DownResponseTime {
+        address: 0x0266,
+        fields: TenthsFields,
+    },
+
+    /// F267 (0267): external logic input DOWN frequency steps, in Hz steps of 0.01 (comm unit;
+    /// panel 0.1), range 0.0–FH, default 0.1. Writable while running.
+    register DownFrequencyStep {
+        address: 0x0267,
+        fields: CentihertzFields,
+    },
+
+    /// F268 (0268): initial value of UP/DOWN frequency, in Hz steps of 0.01 (comm unit; panel 0.1),
+    /// range LL–UL, default 0.0. Writable while running.
+    register UpDownInitialFrequency {
+        address: 0x0268,
+        fields: CentihertzFields,
+    },
+
+    /// F269 (0269): change of the initial value of UP/DOWN frequency, default 1. Writable while
+    /// running.
+    register UpDownInitialValueChange {
+        address: 0x0269,
+        fields: fieldset UpDownInitialValueChangeFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum UpDownInitialValueChangeValue -> u16 {
+                NotChanged: 0,
+                /// F268 is changed to the current frequency when power is turned off.
+                SavedAtPowerOff: 1,
+            },
+        }
+    },
+
+    /// F270 (0270): jump frequency, in Hz steps of 0.01 (comm unit; panel 0.1), range 0.0–FH,
+    /// default 0.0. Writable while running.
+    register JumpFrequency {
+        address: 0x0270,
+        fields: CentihertzFields,
+    },
+
+    /// F271 (0271): jumping width, in Hz steps of 0.01 (comm unit; panel 0.1), range 0.0–30.0,
+    /// default 0.0. Writable while running.
+    register JumpWidth {
+        address: 0x0271,
+        fields: CentihertzFields,
+    },
+
+    /// F287 (0287): preset-speed frequency 8, in Hz steps of 0.01 (comm unit; panel 0.1), range LL–UL,
+    /// default 0.0. Writable while running.
+    register PresetSpeed8 {
+        address: 0x0287,
+        fields: CentihertzFields,
+    },
+
+    /// F288 (0288): preset-speed frequency 9, in Hz steps of 0.01 (comm unit; panel 0.1), range LL–UL,
+    /// default 0.0. Writable while running.
+    register PresetSpeed9 {
+        address: 0x0288,
+        fields: CentihertzFields,
+    },
+
+    /// F289 (0289): preset-speed frequency 10, in Hz steps of 0.01 (comm unit; panel 0.1), range LL–UL,
+    /// default 0.0. Writable while running.
+    register PresetSpeed10 {
+        address: 0x0289,
+        fields: CentihertzFields,
+    },
+
+    /// F290 (0290): preset-speed frequency 11, in Hz steps of 0.01 (comm unit; panel 0.1), range LL–UL,
+    /// default 0.0. Writable while running.
+    register PresetSpeed11 {
+        address: 0x0290,
+        fields: CentihertzFields,
+    },
+
+    /// F291 (0291): preset-speed frequency 12, in Hz steps of 0.01 (comm unit; panel 0.1), range LL–UL,
+    /// default 0.0. Writable while running.
+    register PresetSpeed12 {
+        address: 0x0291,
+        fields: CentihertzFields,
+    },
+
+    /// F292 (0292): preset-speed frequency 13, in Hz steps of 0.01 (comm unit; panel 0.1), range LL–UL,
+    /// default 0.0. Writable while running.
+    register PresetSpeed13 {
+        address: 0x0292,
+        fields: CentihertzFields,
+    },
+
+    /// F293 (0293): preset-speed frequency 14, in Hz steps of 0.01 (comm unit; panel 0.1), range LL–UL,
+    /// default 0.0. Writable while running.
+    register PresetSpeed14 {
+        address: 0x0293,
+        fields: CentihertzFields,
+    },
+
+    /// F294 (0294): preset-speed frequency 15, in Hz steps of 0.01 (comm unit; panel 0.1), range LL–UL,
+    /// default 0.0. Writable while running.
+    register PresetSpeed15 {
+        address: 0x0294,
+        fields: CentihertzFields,
+    },
+
+    /// F300 (0300): PWM carrier frequency, in kHz steps of 0.1 (comm unit; panel 1), range 2–16,
+    /// default 12. Writable while running.
+    register CarrierFrequency {
+        address: 0x0300,
+        fields: fieldset CarrierFrequencyFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint,
+        }
+    },
+
+    /// F301 (0301): auto-restart control selection, default 0. Not writable while running (11.8).
+    register AutoRestart {
+        address: 0x0301,
+        fields: fieldset AutoRestartFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum AutoRestartValue -> u16 {
+                Disabled: 0,
+                /// At auto-restart after momentary stop.
+                MomentaryStop: 1,
+                /// At ST terminal off and on.
+                StOffOn: 2,
+                /// 1 + 2.
+                Both: 3,
+                /// At start-up.
+                StartUp: 4,
+            },
+        }
+    },
+
+    /// F302 (0302): regenerative power ride-through control (deceleration stop), default 0. Not
+    /// writable while running (11.8).
+    register RegenerativeRideThrough {
+        address: 0x0302,
+        fields: fieldset RegenerativeRideThroughFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum RegenerativeRideThroughValue -> u16 {
+                Disabled: 0,
+                /// Regenerative power ride-through control.
+                RideThrough: 1,
+                /// Deceleration stop during power failure.
+                DecelerationStop: 2,
+            },
+        }
+    },
+
+    /// F303 (0303): retry selection (number of times), in times steps of 1 (comm unit; panel 1),
+    /// range 0: disabled, 1–10, default 0. Writable while running.
+    register RetryCount {
+        address: 0x0303,
+        fields: WholeNumberFields,
+    },
+
+    /// F305 (0305): overvoltage limit operation (slowdown stop mode selection), default 2. Not
+    /// writable while running (11.8).
+    register OvervoltageLimit {
+        address: 0x0305,
+        fields: fieldset OvervoltageLimitFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum OvervoltageLimitValue -> u16 {
+                Enabled: 0,
+                Disabled: 1,
+                /// Enabled, quick deceleration control.
+                QuickDeceleration: 2,
+                /// Enabled, dynamic quick deceleration control.
+                DynamicQuickDeceleration: 3,
+            },
+        }
+    },
+
+    /// F307 (0307): supply voltage correction (output voltage limitation), default by setup menu
+    /// (11.5): 3 JP, 2 NA/Asia/EU. Not writable while running (11.8).
+    register SupplyVoltageCorrection {
+        address: 0x0307,
+        fields: fieldset SupplyVoltageCorrectionFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum SupplyVoltageCorrectionValue -> u16 {
+                /// Supply voltage uncorrected, output voltage limited.
+                UncorrectedLimited: 0,
+                /// Supply voltage corrected, output voltage limited.
+                CorrectedLimited: 1,
+                /// Supply voltage uncorrected, output voltage unlimited.
+                UncorrectedUnlimited: 2,
+                /// Supply voltage corrected, output voltage unlimited.
+                CorrectedUnlimited: 3,
+            },
+        }
+    },
+
+    /// F311 (0311): reverse-run prohibition, default 0. Not writable while running (11.8).
+    register RunDirectionProhibition {
+        address: 0x0311,
+        fields: fieldset RunDirectionProhibitionFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum RunDirectionProhibitionValue -> u16 {
+                /// Forward/reverse run permitted.
+                BothPermitted: 0,
+                ReverseProhibited: 1,
+                ForwardProhibited: 2,
+            },
+        }
+    },
+
+    /// F312 (0312): random mode, default 0. Writable while running.
+    register RandomMode {
+        address: 0x0312,
+        fields: fieldset RandomModeFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum RandomModeValue -> u16 {
+                Disabled: 0,
+                /// Automatic setting.
+                Automatic: 1,
+            },
+        }
+    },
+
+    /// F315 (0315): factory specific coefficient 3A, manufacturer setting, do not change, no
+    /// setting unit given, range not given, no default given. Writable while running.
+    register FactoryCoefficient3A {
+        address: 0x0315,
+        fields: WholeNumberFields,
+    },
+
+    /// F316 (0316): carrier frequency control mode selection, default 1. Not writable while running
+    /// (11.8).
+    register CarrierFrequencyControl {
+        address: 0x0316,
+        fields: fieldset CarrierFrequencyControlFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum CarrierFrequencyControlValue -> u16 {
+                /// Carrier frequency without reduction.
+                NoReduction: 0,
+                /// Carrier frequency with automatic reduction.
+                AutomaticReduction: 1,
+            },
+        }
+    },
+
+    /// F359 (0359): PID control waiting time, in s steps of 1 (comm unit; panel 1), range 0–2400,
+    /// default 0. Writable while running.
+    register PidWaitingTime {
+        address: 0x0359,
+        fields: fieldset WholeSecondsFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint,
+        }
+    },
+
+    /// F360 (0360): PID control, default 0. Not writable while running (11.8).
+    register PidControl {
+        address: 0x0360,
+        fields: fieldset EnabledFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum EnabledValue -> u16 {
+                Disabled: 0,
+                Enabled: 1,
+            },
+        }
+    },
+
+    /// F362 (0362): proportional gain, in steps of 0.01 (comm unit; panel 0.01), range 0.01–100.0,
+    /// default 0.30. Writable while running.
+    register PidProportionalGain {
+        address: 0x0362,
+        fields: fieldset HundredthsFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint,
+        }
+    },
+
+    /// F363 (0363): integral gain, in steps of 0.01 (comm unit; panel 0.01), range 0.01–100.0,
+    /// default 0.20. Writable while running.
+    register PidIntegralGain {
+        address: 0x0363,
+        fields: HundredthsFields,
+    },
+
+    /// F366 (0366): differential gain, in steps of 0.01 (comm unit; panel 0.01), range 0.00–2.55,
+    /// default 0.00. Writable while running.
+    register PidDifferentialGain {
+        address: 0x0366,
+        fields: HundredthsFields,
+    },
+
+    /// F380 (0380): PID forward/reverse characteristics selection, default 0. Writable while
+    /// running.
+    register PidCharacteristics {
+        address: 0x0380,
+        fields: fieldset PidCharacteristicsFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum PidCharacteristicsValue -> u16 {
+                Forward: 0,
+                Reverse: 1,
+            },
+        }
+    },
+
+    /// F391 (0391): hysteresis for lower-limit frequency operation, in Hz steps of 0.01 (comm unit;
+    /// panel 0.1), range 0.0–UL, default 0.2. Writable while running.
+    register LowerLimitHysteresis {
+        address: 0x0391,
+        fields: CentihertzFields,
+    },
+
+    /// F400 (0400): auto-tuning, default 0. Not writable while running (11.8).
+    register AutoTuning {
+        address: 0x0400,
+        fields: fieldset AutoTuningFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum AutoTuningValue -> u16 {
+                /// Auto-tuning disabled.
+                Disabled: 0,
+                /// Initialization (reset to 0 after); the initialized parameter's title is lost in
+                /// the text.
+                Initialize: 1,
+                /// Auto-tuning executed (0 after execution).
+                Execute: 2,
+            },
+        }
+    },
+
+    /// F401 (0401): slip frequency gain, in % steps of 1 (comm unit; panel 1), range 0–250, default
+    /// 50. Writable while running.
+    register SlipFrequencyGain {
+        address: 0x0401,
+        fields: WholePercentStepFields,
+    },
+
+    /// F402 (0402): automatic torque boost value, in % steps of 0.1 (comm unit; panel 0.1), range
+    /// 0.1–30.0, default by inverter rating (11.4). Writable while running.
+    register AutomaticTorqueBoost {
+        address: 0x0402,
+        fields: TenthPercentFields,
+    },
+
+    /// F405 (0405): motor rated capacity, in kW steps of 0.01 (comm unit; panel 0.01), range
+    /// 0.01–5.50, default by inverter rating (11.4). Writable while running.
+    register MotorRatedCapacity {
+        address: 0x0405,
+        fields: HundredthsFields,
+    },
+
+    /// F412 (0412): motor specific coefficient 1, motor specific coefficient, manufacturer setting,
+    /// do not change, no setting unit given, range not given, no default given. Writable while
+    /// running.
+    register MotorCoefficient1 {
+        address: 0x0412,
+        fields: WholeNumberFields,
+    },
+
+    /// F415 (0415): motor rated current, in A steps of 0.1 (comm unit; panel 0.1), range 0.1–30.0,
+    /// default by inverter rating (11.4). Writable while running.
+    register MotorRatedCurrent {
+        address: 0x0415,
+        fields: fieldset TenthStepFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint,
+        }
+    },
+
+    /// F416 (0416): motor no-load current, in % steps of 1 (comm unit; panel 1), range 10–90,
+    /// default by inverter rating (11.4). Writable while running.
+    register MotorNoLoadCurrent {
+        address: 0x0416,
+        fields: WholePercentStepFields,
+    },
+
+    /// F417 (0417): motor rated speed, in min⁻¹ steps of 1 (comm unit; panel 1), range 100–32000,
+    /// default by inverter rating (11.4), JP/USA and Asia/EU differ; TYP 1 sets 1410, TYP 2 sets
+    /// 1710 (V120+). Writable while running.
+    register MotorRatedSpeed {
+        address: 0x0417,
+        fields: WholeNumberFields,
+    },
+
+    /// F457 (0457): motor specific coefficient 11, motor specific coefficient, manufacturer
+    /// setting, do not change; added at V120, in steps of 1 (comm unit; panel 1), range 5–75,
+    /// default 50 (Table1). Writable while running.
+    register MotorCoefficient11 {
+        address: 0x0457,
+        fields: WholeNumberFields,
+    },
+
+    /// F458 (0458): motor specific coefficient 2, motor specific coefficient, manufacturer setting,
+    /// do not change, in steps of 1 (comm unit; panel 1), range 0–101, default 101 (V120+, Table1).
+    /// Not writable while running (11.8).
+    register MotorCoefficient2 {
+        address: 0x0458,
+        fields: WholeNumberFields,
+    },
+
+    /// F459 (0459): load inertia moment ratio, in times steps of 0.1 (comm unit; panel 0.1), range
+    /// 0.1–100.0, default 1.5. Writable while running.
+    register LoadInertiaRatio {
+        address: 0x0459,
+        fields: TenthStepFields,
+    },
+
+    /// F460 (0460): motor specific coefficient 3, motor specific coefficient, manufacturer setting,
+    /// do not change, no setting unit given, range not given, no default given. Writable while
+    /// running.
+    register MotorCoefficient3 {
+        address: 0x0460,
+        fields: WholeNumberFields,
+    },
+
+    /// F461 (0461): motor specific coefficient 4, motor specific coefficient, manufacturer setting,
+    /// do not change, no setting unit given, range not given, no default given. Writable while
+    /// running.
+    register MotorCoefficient4 {
+        address: 0x0461,
+        fields: WholeNumberFields,
+    },
+
+    /// F462 (0462): motor specific coefficient 5, motor specific coefficient, manufacturer setting,
+    /// do not change, no setting unit given, range not given, no default given. Writable while
+    /// running.
+    register MotorCoefficient5 {
+        address: 0x0462,
+        fields: WholeNumberFields,
+    },
+
+    /// F467 (0467): motor specific coefficient 6, motor specific coefficient, manufacturer setting,
+    /// do not change, no setting unit given, range not given, no default given. Writable while
+    /// running.
+    register MotorCoefficient6 {
+        address: 0x0467,
+        fields: WholeNumberFields,
+    },
+
+    /// F470 (0470): VI input bias, in steps of 1 (comm unit; panel 1), range 0–255, default 128.
+    /// Writable while running.
+    register ViInputBias {
+        address: 0x0470,
+        fields: WholeNumberFields,
+    },
+
+    /// F471 (0471): VI input gain, in steps of 1 (comm unit; panel 1), range 0–255, default 128.
+    /// Writable while running.
+    register ViInputGain {
+        address: 0x0471,
+        fields: WholeNumberFields,
+    },
+
+    /// F480 (0480): motor specific coefficient 7, motor specific coefficient, manufacturer setting,
+    /// do not change, no setting unit given, range not given, no default given. Not writable while
+    /// running (11.8).
+    register MotorCoefficient7 {
+        address: 0x0480,
+        fields: WholeNumberFields,
+    },
+
+    /// F485 (0485): motor specific coefficient 8, motor specific coefficient, manufacturer setting,
+    /// do not change, no setting unit given, range not given, no default given. Not writable while
+    /// running (11.8).
+    register MotorCoefficient8 {
+        address: 0x0485,
+        fields: WholeNumberFields,
+    },
+
+    /// F491 (0491): motor specific coefficient 10, motor specific coefficient, manufacturer
+    /// setting, do not change, no setting unit given, range not given, no default given. Not
+    /// writable while running (11.8).
+    register MotorCoefficient10 {
+        address: 0x0491,
+        fields: WholeNumberFields,
+    },
+
+    /// F495 (0495): motor specific coefficient 9, motor specific coefficient, manufacturer setting,
+    /// do not change, no setting unit given, range not given, no default given. Not writable while
+    /// running (11.8).
+    register MotorCoefficient9 {
+        address: 0x0495,
+        fields: WholeNumberFields,
+    },
+
+    /// F500 (0500): acceleration time 2, in s steps of 0.1 (comm unit; panel 0.1), range 0.0–3000,
+    /// default 10.0. Writable while running.
+    register AccelerationTime2 {
+        address: 0x0500,
+        fields: TenthsFields,
+    },
+
+    /// F501 (0501): deceleration time 2, in s steps of 0.1 (comm unit; panel 0.1), range 0.0–3000,
+    /// default 10.0. Writable while running.
+    register DecelerationTime2 {
+        address: 0x0501,
+        fields: TenthsFields,
+    },
+
+    /// F502 (0502): acceleration/deceleration 1 pattern, default 0. Writable while running.
+    register AccelerationPattern1 {
+        address: 0x0502,
+        fields: fieldset AccelerationPatternFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum AccelerationPatternValue -> u16 {
+                Linear: 0,
+                SPattern1: 1,
+                SPattern2: 2,
+            },
+        }
+    },
+
+    /// F503 (0503): acceleration/deceleration 2 pattern, default 0. Writable while running.
+    register AccelerationPattern2 {
+        address: 0x0503,
+        fields: AccelerationPatternFields,
+    },
+
+    /// F505 (0505): acceleration/deceleration 1 & 2 switching frequency, in Hz steps of 0.01 (comm
+    /// unit; panel 0.1), range 0.0: disabled, 0.1–UL, default 0.0. Writable while running.
+    register AccelerationSwitchingFrequency {
+        address: 0x0505,
+        fields: CentihertzFields,
+    },
+
+    /// F601 (0601): stall prevention level 1, in % (A) steps of 1 (comm unit; panel 1), range
+    /// 10–199, 200: disabled, default 150. Writable while running.
+    register StallPreventionLevel1 {
+        address: 0x0601,
+        fields: WholePercentStepFields,
+    },
+
+    /// F602 (0602): inverter trip retention selection, default 0. Writable while running.
+    register TripRetention {
+        address: 0x0602,
+        fields: fieldset TripRetentionFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum TripRetentionValue -> u16 {
+                /// Cleared with power off.
+                ClearedAtPowerOff: 0,
+                /// Retained with power off.
+                RetainedAtPowerOff: 1,
+            },
+        }
+    },
+
+    /// F603 (0603): emergency stop selection, default 0. Not writable while running (11.8).
+    register EmergencyStopMode {
+        address: 0x0603,
+        fields: fieldset EmergencyStopModeFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum EmergencyStopModeValue -> u16 {
+                CoastStop: 0,
+                SlowdownStop: 1,
+                /// Emergency DC braking.
+                DcBraking: 2,
+            },
+        }
+    },
+
+    /// F605 (0605): output phase failure detection selection, default 0. Not writable while running
+    /// (11.8).
+    register OutputPhaseFailureDetection {
+        address: 0x0605,
+        fields: fieldset OutputPhaseFailureDetectionFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum OutputPhaseFailureDetectionValue -> u16 {
+                Disabled: 0,
+                /// At start-up, only once after power on.
+                FirstStartUp: 1,
+                /// At start-up, each time.
+                EveryStartUp: 2,
+            },
+        }
+    },
+
+    /// F607 (0607): motor 150% overload detection time, in s steps of 1 (comm unit; panel 1), range
+    /// 10–2400, default 300. Writable while running.
+    register Overload150Time {
+        address: 0x0607,
+        fields: WholeSecondsFields,
+    },
+
+    /// F608 (0608): input phase failure detection selection, default 1. Not writable while running
+    /// (11.8).
+    register InputPhaseFailureDetection {
+        address: 0x0608,
+        fields: EnabledFields,
+    },
+
+    /// F609 (0609): small current detection hysteresis, in % steps of 1 (comm unit; panel 1), range
+    /// 1–20, default 10. Writable while running.
+    register SmallCurrentHysteresis {
+        address: 0x0609,
+        fields: WholePercentStepFields,
+    },
+
+    /// F610 (0610): small current trip/alarm selection, default 0. Writable while running.
+    register SmallCurrentTrip {
+        address: 0x0610,
+        fields: fieldset AlarmOrTripFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum AlarmOrTripValue -> u16 {
+                AlarmOnly: 0,
+                /// Tripping.
+                Trip: 1,
+            },
+        }
+    },
+
+    /// F611 (0611): small current detection current, in % (A) steps of 1 (comm unit; panel 1),
+    /// range 0–150, default 0. Writable while running.
+    register SmallCurrentLevel {
+        address: 0x0611,
+        fields: WholePercentStepFields,
+    },
+
+    /// F612 (0612): small current detection time, in s steps of 1 (comm unit; panel 1), range
+    /// 0–255, default 0. Writable while running.
+    register SmallCurrentTime {
+        address: 0x0612,
+        fields: WholeSecondsFields,
+    },
+
+    /// F613 (0613): detection of output short-circuit at start-up, default 0. Not writable while
+    /// running (11.8).
+    register ShortCircuitDetection {
+        address: 0x0613,
+        fields: fieldset ShortCircuitDetectionFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum ShortCircuitDetectionValue -> u16 {
+                /// Each time (standard pulse).
+                EachTime: 0,
+                /// Only once after power on (standard pulse).
+                Once: 1,
+                /// Each time (short pulse).
+                EachTimeShortPulse: 2,
+                /// Only once after power on (short pulse).
+                OnceShortPulse: 3,
+            },
+        }
+    },
+
+    /// F615 (0615): over-torque trip/alarm selection, default 0. Writable while running.
+    register OverTorqueTrip {
+        address: 0x0615,
+        fields: AlarmOrTripFields,
+    },
+
+    /// F616 (0616): over-torque detection level, in % steps of 1 (comm unit; panel 1), range 0:
+    /// disabled, 1–200, default 150. Writable while running.
+    register OverTorqueLevel {
+        address: 0x0616,
+        fields: WholePercentStepFields,
+    },
+
+    /// F618 (0618): over-torque detection time, in s steps of 0.1 (comm unit; panel 0.1), range
+    /// 0.0–10.0, default 0.5. Writable while running.
+    register OverTorqueTime {
+        address: 0x0618,
+        fields: TenthsFields,
+    },
+
+    /// F619 (0619): over-torque detection hysteresis, in % steps of 0.01 (comm unit; panel 1),
+    /// range 0–100, default 10. Writable while running.
+    /// FIXME: the manual gives the minimum setting unit as '1/0.01' (panel 1 %, communication
+    /// 0.01 %), unlike the other % parameters; the register's scale is unchecked on a drive
+    register OverTorqueHysteresis {
+        address: 0x0619,
+        fields: fieldset OverTorqueHysteresisFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint,
+        }
+    },
+
+    /// F620 (0620): cooling fan ON/OFF control, default 0. Writable while running.
+    register CoolingFanControl {
+        address: 0x0620,
+        fields: fieldset CoolingFanControlFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum CoolingFanControlValue -> u16 {
+                /// ON/OFF control.
+                OnOff: 0,
+                AlwaysOn: 1,
+            },
+        }
+    },
+
+    /// F621 (0621): cumulative operation time alarm setting, in 100 h steps of 0.1 (comm unit;
+    /// panel 0.1), range 0.0–999.0, default 610.0. Writable while running.
+    /// One step of 0.1 is 10 h; the default 610.0 is 61,000 h.
+    register OperationTimeAlarm {
+        address: 0x0621,
+        fields: TenthStepFields,
+    },
+
+    /// F627 (0627): undervoltage trip/alarm selection, default 0. Not writable while running
+    /// (11.8).
+    register UndervoltageTrip {
+        address: 0x0627,
+        fields: fieldset UndervoltageTripFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum UndervoltageTripValue -> u16 {
+                /// Alarm only (detection level 64 % or less).
+                Alarm: 0,
+                /// Tripping (detection level 64 % or less).
+                Trip: 1,
+                /// Alarm only (detection level 50 % or less, input AC or DC reactor required).
+                AlarmLow: 2,
+            },
+        }
+    },
+
+    /// F631 (0631): factory specific coefficient 6A, manufacturer setting, do not change, no
+    /// setting unit given, range not given, no default given. Not writable while running (11.8).
+    register FactoryCoefficient6A {
+        address: 0x0631,
+        fields: WholeNumberFields,
+    },
+
+    /// F632 (0632): electronic-thermal memory, default 0. Writable while running.
+    register ThermalMemory {
+        address: 0x0632,
+        fields: EnabledFields,
+    },
+
+    /// F633 (0633): VI analog input break detection level, in % steps of 1 (comm unit; panel 1),
+    /// range 0: disabled, 1–100, default 0. Writable while running.
+    register ViBreakLevel {
+        address: 0x0633,
+        fields: WholePercentStepFields,
+    },
+
+    /// F634 (0634): annual average ambient temperature (parts replacement alarms), default 3.
+    /// Writable while running.
+    register AmbientTemperature {
+        address: 0x0634,
+        fields: fieldset AmbientTemperatureFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum AmbientTemperatureValue -> u16 {
+                /// −10 to +10 °C.
+                UpTo10: 1,
+                /// 11–20 °C.
+                From11To20: 2,
+                /// 21–30 °C.
+                From21To30: 3,
+                /// 31–40 °C.
+                From31To40: 4,
+                /// 41–50 °C.
+                From41To50: 5,
+                /// 51–60 °C.
+                From51To60: 6,
+            },
+        }
+    },
+
+    /// F669 (0669): logic output/pulse train output selection (OUT), default 0. Not writable while
+    /// running (11.8).
+    register OutPulseTrain {
+        address: 0x0669,
+        fields: fieldset OutPulseTrainFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum OutPulseTrainValue -> u16 {
+                /// Logic output.
+                Logic: 0,
+                /// Pulse train output.
+                PulseTrain: 1,
+            },
+        }
+    },
+
+    /// F676 (0676): pulse train output function selection (OUT), default 0. Writable while running.
+    register PulseTrainFunction {
+        address: 0x0676,
+        fields: fieldset PulseTrainFunctionFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum PulseTrainFunctionValue -> u16 {
+                OutputFrequency: 0,
+                OutputCurrent: 1,
+                /// Frequency command value.
+                FrequencyCommand: 2,
+                /// Input voltage (DC detection).
+                InputVoltage: 3,
+                /// Output voltage (command value).
+                OutputVoltage: 4,
+                StatorFrequency: 12,
+                /// VI input value.
+                ViInput: 13,
+                /// Fixed output 1 (output current 100 % equivalent).
+                FixedOutput1: 15,
+                /// Fixed output 2 (output current 50 % equivalent).
+                FixedOutput2: 16,
+                /// Fixed output 3 (other than the output current).
+                FixedOutput3: 17,
+                /// RS485 communication data.
+                Rs485Data: 18,
+            },
+        }
+    },
+
+    /// F677 (0677): maximum numbers of pulse train, in kpps steps of 0.01 (comm unit; panel 0.01),
+    /// range 0.50–1.60, default 0.80. Writable while running.
+    register PulseTrainMaximum {
+        address: 0x0677,
+        fields: HundredthsFields,
+    },
+
+    /// F678 (0678): factory specific coefficient 6B, manufacturer setting, do not change, no
+    /// setting unit given, range not given, no default given. Writable while running.
+    register FactoryCoefficient6B {
+        address: 0x0678,
+        fields: WholeNumberFields,
+    },
+
+    /// F681 (0681): analog output signal selection, default 0. Not writable while running (11.8).
+    register AnalogOutputSelection {
+        address: 0x0681,
+        fields: fieldset AnalogOutputSelectionFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum AnalogOutputSelectionValue -> u16 {
+                /// Meter option (0 to 1 mA).
+                Meter1mA: 0,
+                /// Current (0 to 20 mA) output.
+                Current20mA: 1,
+                /// Voltage (0 to 10 V) output.
+                Voltage10V: 2,
+            },
+        }
+    },
+
+    /// F684 (0684): factory specific coefficient 6C, manufacturer setting, do not change, no
+    /// setting unit given, range not given, no default given. Writable while running.
+    register FactoryCoefficient6C {
+        address: 0x0684,
+        fields: WholeNumberFields,
+    },
+
+    /// F691 (0691): inclination characteristic of analog output, default 1. Writable while running.
+    register AnalogOutputSlope {
+        address: 0x0691,
+        fields: fieldset AnalogOutputSlopeFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum AnalogOutputSlopeValue -> u16 {
+                /// Negative inclination (downward slope).
+                Negative: 0,
+                /// Positive inclination (upward slope).
+                Positive: 1,
+            },
+        }
+    },
+
+    /// F692 (0692): analog output bias, in % steps of 0.1 (comm unit; panel 0.1), range
+    /// −1.0–+100.0, default 0. Writable while running. Negative values are one's complement per the
+    /// communication manual (FFFFh = −1).
+    register AnalogOutputBias {
+        address: 0x0692,
+        fields: fieldset AnalogOutputBiasFields {
+            size-bytes: 2,
+
+            field value 15:0 -> int,
+        }
+    },
+
+    /// F693 (0693): factory specific coefficient 6D, manufacturer setting, do not change, no
+    /// setting unit given, range not given, no default given. Writable while running.
+    register FactoryCoefficient6D {
+        address: 0x0693,
+        fields: WholeNumberFields,
+    },
+
+    /// F700 (0700): parameter write protection selection, default 0. Writable while running. The
+    /// table prints the title as F669 by mistake; the communication number is 0700.
+    register ParameterWriteProtection {
+        address: 0x0700,
+        fields: fieldset ParameterWriteProtectionFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum ParameterWriteProtectionValue -> u16 {
+                Permitted: 0,
+                /// Prohibited from the panel and extension panel.
+                PanelProhibited: 1,
+                /// Prohibited from the panels and RS485 communication.
+                AllProhibited: 2,
+            },
+        }
+    },
+
+    /// F701 (0701): current/voltage unit selection, default 0. Writable while running. The table
+    /// prints the title as F676 by mistake; the communication number is 0701.
+    register CurrentVoltageUnit {
+        address: 0x0701,
+        fields: fieldset CurrentVoltageUnitFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum CurrentVoltageUnitValue -> u16 {
+                Percent: 0,
+                /// A (ampere) / V (volt).
+                AmpereVolt: 1,
+            },
+        }
+    },
+
+    /// F702 (0702): free unit display scale (display of frequency), in times steps of 0.01 (comm
+    /// unit; panel 0.01), range 0.00: disabled, 0.01–200.0, default 0.00. Writable while running.
+    /// The table prints the title as F677 by mistake; the communication number is 0702.
+    register FreeUnitScale {
+        address: 0x0702,
+        fields: HundredthsFields,
+    },
+
+    /// F707 (0707): free step (1-step rotation of setting dial), in Hz steps of 0.01 (comm unit;
+    /// panel 0.01), range 0.00: automatic, 0.01–FH, default 0.00. Writable while running.
+    register FreeStep {
+        address: 0x0707,
+        fields: CentihertzFields,
+    },
+
+    /// F710 (0710): initial panel display selection, default 0. Writable while running.
+    register InitialPanelDisplay {
+        address: 0x0710,
+        fields: fieldset PanelDisplayFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum PanelDisplayValue -> u16 {
+                /// Output frequency (Hz/free unit).
+                OutputFrequency: 0,
+                /// Output current (%/A).
+                OutputCurrent: 1,
+                /// Frequency command value (Hz/free unit).
+                FrequencyCommand: 2,
+                /// Arbitrary code from communication.
+                CommunicationCode: 18,
+                /// Frequency command value / output frequency (Hz/free unit).
+                CommandAndOutput: 52,
+            },
+        }
+    },
+
+    /// F711 (0711): status monitor 1, default 2. Writable while running.
+    register StatusMonitor1 {
+        address: 0x0711,
+        fields: fieldset StatusMonitorFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum StatusMonitorValue -> u16 {
+                /// Output frequency (Hz/free unit).
+                OutputFrequency: 0,
+                /// Output current (%/A).
+                OutputCurrent: 1,
+                /// Frequency command value (Hz/free unit).
+                FrequencyCommand: 2,
+                /// Input voltage, DC detection (%/V).
+                InputVoltage: 3,
+                /// Output voltage, command value (%/V).
+                OutputVoltage: 4,
+                /// Input power (kW).
+                InputPower: 5,
+                /// Output power (kW).
+                OutputPower: 6,
+                /// Torque (%).
+                Torque: 7,
+                /// Torque current (%/A).
+                TorqueCurrent: 8,
+                /// Stator frequency (Hz/free unit).
+                StatorFrequency: 12,
+                /// PID feedback value (Hz/free unit).
+                PidFeedback: 23,
+                /// Drive load factor (%).
+                DriveLoadFactor: 27,
+                /// Frequency command value / output frequency (Hz/free unit).
+                CommandAndOutput: 52,
+            },
+        }
+    },
+
+    /// F712 (0712): status monitor 2, default 1. Writable while running.
+    register StatusMonitor2 {
+        address: 0x0712,
+        fields: StatusMonitorFields,
+    },
+
+    /// F713 (0713): status monitor 3, default 3. Writable while running.
+    register StatusMonitor3 {
+        address: 0x0713,
+        fields: StatusMonitorFields,
+    },
+
+    /// F714 (0714): status monitor 4, default 4. Writable while running.
+    register StatusMonitor4 {
+        address: 0x0714,
+        fields: StatusMonitorFields,
+    },
+
+    /// F715 (0715): status monitor 5, default 27. Writable while running.
+    register StatusMonitor5 {
+        address: 0x0715,
+        fields: StatusMonitorFields,
+    },
+
+    /// F716 (0716): status monitor 6, default 0. Writable while running.
+    register StatusMonitor6 {
+        address: 0x0716,
+        fields: StatusMonitorFields,
+    },
+
+    /// F719 (0719): selection of operation command clear, default 1. Writable while running.
+    register OperationCommandClear {
+        address: 0x0719,
+        fields: fieldset OperationCommandClearFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum OperationCommandClearValue -> u16 {
+                /// Clear at coast stop, retained at MOFF.
+                ClearAtCoastStop: 0,
+                /// Retained at coast stop and MOFF.
+                Retained: 1,
+                /// Clear at coast stop and MOFF.
+                ClearAtCoastStopAndMoff: 2,
+            },
+        }
+    },
+
+    /// F720 (0720): initial extension panel display selection (same as F710, 0–52), default 0.
+    /// Writable while running.
+    register InitialExtensionPanelDisplay {
+        address: 0x0720,
+        fields: PanelDisplayFields,
+    },
+
+    /// F730 (0730): panel frequency setting prohibition (FC), default 0. Writable while running.
+    register PanelFrequencyProhibition {
+        address: 0x0730,
+        fields: fieldset PermissionFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum PermissionValue -> u16 {
+                Permitted: 0,
+                Prohibited: 1,
+            },
+        }
+    },
+
+    /// F732 (0732): local/remote key prohibition of extension panel, default 1. Writable while
+    /// running.
+    register ExtensionLocalRemoteProhibition {
+        address: 0x0732,
+        fields: PermissionFields,
+    },
+
+    /// F733 (0733): panel operation prohibition (RUN/STOP keys), default 0. Writable while running.
+    register PanelRunStopProhibition {
+        address: 0x0733,
+        fields: PermissionFields,
+    },
+
+    /// F734 (0734): panel emergency stop operation prohibition, default 0. Writable while running.
+    register PanelEmergencyStopProhibition {
+        address: 0x0734,
+        fields: PermissionFields,
+    },
+
+    /// F735 (0735): panel reset operation prohibition, default 0. Writable while running.
+    register PanelResetProhibition {
+        address: 0x0735,
+        fields: PermissionFields,
+    },
+
+    /// F736 (0736): CMOD/FMOD change prohibition during operation, default 1. Writable while
+    /// running.
+    register ModeChangeProhibition {
+        address: 0x0736,
+        fields: PermissionFields,
+    },
+
+    /// F738 (0738): password setting (F700), no setting unit given, range 0: password unset,
+    /// 1–9998, 9999: password set (read), default 0. Writable while running.
+    register PasswordSetting {
+        address: 0x0738,
+        fields: WholeNumberFields,
+    },
+
+    /// F739 (0739): password verification, no setting unit given, range not given, default 0.
+    /// Writable while running.
+    register PasswordVerification {
+        address: 0x0739,
+        fields: WholeNumberFields,
+    },
+
+    /// F746 (0746): factory specific coefficient 7A, manufacturer setting, do not change, no
+    /// setting unit given, range not given, no default given. Writable while running.
+    register FactoryCoefficient7A {
+        address: 0x0746,
+        fields: WholeNumberFields,
+    },
+
+    /// F751 (0751): easy setting mode parameter 1 (a communication number), no setting unit given,
+    /// range 0–999, default 3. Writable while running.
+    register EasySetting1 {
+        address: 0x0751,
+        fields: WholeNumberFields,
+    },
+
+    /// F752 (0752): easy setting mode parameter 2 (a communication number), no setting unit given,
+    /// range 0–999, default 4. Writable while running.
+    register EasySetting2 {
+        address: 0x0752,
+        fields: WholeNumberFields,
+    },
+
+    /// F753 (0753): easy setting mode parameter 3 (a communication number), no setting unit given,
+    /// range 0–999, default 9. Writable while running.
+    register EasySetting3 {
+        address: 0x0753,
+        fields: WholeNumberFields,
+    },
+
+    /// F754 (0754): easy setting mode parameter 4 (a communication number), no setting unit given,
+    /// range 0–999, default 10. Writable while running.
+    register EasySetting4 {
+        address: 0x0754,
+        fields: WholeNumberFields,
+    },
+
+    /// F755 (0755): easy setting mode parameter 5 (a communication number), no setting unit given,
+    /// range 0–999, default 600. Writable while running.
+    register EasySetting5 {
+        address: 0x0755,
+        fields: WholeNumberFields,
+    },
+
+    /// F756 (0756): easy setting mode parameter 6 (a communication number), no setting unit given,
+    /// range 0–999, default 6. Writable while running.
+    register EasySetting6 {
+        address: 0x0756,
+        fields: WholeNumberFields,
+    },
+
+    /// F757 (0757): easy setting mode parameter 7 (a communication number), no setting unit given,
+    /// range 0–999, default 999. Writable while running.
+    register EasySetting7 {
+        address: 0x0757,
+        fields: WholeNumberFields,
+    },
+
+    /// F758 (0758): easy setting mode parameter 8 (a communication number), no setting unit given,
+    /// range 0–999, default 999. Writable while running.
+    register EasySetting8 {
+        address: 0x0758,
+        fields: WholeNumberFields,
+    },
+
+    /// F759 (0759): easy setting mode parameter 9 (a communication number), no setting unit given,
+    /// range 0–999, default 999. Writable while running.
+    register EasySetting9 {
+        address: 0x0759,
+        fields: WholeNumberFields,
+    },
+
+    /// F760 (0760): easy setting mode parameter 10 (a communication number), no setting unit given,
+    /// range 0–999, default 999. Writable while running.
+    register EasySetting10 {
+        address: 0x0760,
+        fields: WholeNumberFields,
+    },
+
+    /// F761 (0761): easy setting mode parameter 11 (a communication number), no setting unit given,
+    /// range 0–999, default 999. Writable while running.
+    register EasySetting11 {
+        address: 0x0761,
+        fields: WholeNumberFields,
+    },
+
+    /// F762 (0762): easy setting mode parameter 12 (a communication number), no setting unit given,
+    /// range 0–999, default 999. Writable while running.
+    register EasySetting12 {
+        address: 0x0762,
+        fields: WholeNumberFields,
+    },
+
+    /// F763 (0763): easy setting mode parameter 13 (a communication number), no setting unit given,
+    /// range 0–999, default 999. Writable while running.
+    register EasySetting13 {
+        address: 0x0763,
+        fields: WholeNumberFields,
+    },
+
+    /// F764 (0764): easy setting mode parameter 14 (a communication number), no setting unit given,
+    /// range 0–999, default 999. Writable while running.
+    register EasySetting14 {
+        address: 0x0764,
+        fields: WholeNumberFields,
+    },
+
+    /// F765 (0765): easy setting mode parameter 15 (a communication number), no setting unit given,
+    /// range 0–999, default 999. Writable while running.
+    register EasySetting15 {
+        address: 0x0765,
+        fields: WholeNumberFields,
+    },
+
+    /// F766 (0766): easy setting mode parameter 16 (a communication number), no setting unit given,
+    /// range 0–999, default 999. Writable while running.
+    register EasySetting16 {
+        address: 0x0766,
+        fields: WholeNumberFields,
+    },
+
+    /// F767 (0767): easy setting mode parameter 17 (a communication number), no setting unit given,
+    /// range 0–999, default 999. Writable while running.
+    register EasySetting17 {
+        address: 0x0767,
+        fields: WholeNumberFields,
+    },
+
+    /// F768 (0768): easy setting mode parameter 18 (a communication number), no setting unit given,
+    /// range 0–999, default 999. Writable while running.
+    register EasySetting18 {
+        address: 0x0768,
+        fields: WholeNumberFields,
+    },
+
+    /// F769 (0769): easy setting mode parameter 19 (a communication number), no setting unit given,
+    /// range 0–999, default 999. Writable while running.
+    register EasySetting19 {
+        address: 0x0769,
+        fields: WholeNumberFields,
+    },
+
+    /// F770 (0770): easy setting mode parameter 20 (a communication number), no setting unit given,
+    /// range 0–999, default 999. Writable while running.
+    register EasySetting20 {
+        address: 0x0770,
+        fields: WholeNumberFields,
+    },
+
+    /// F771 (0771): easy setting mode parameter 21 (a communication number), no setting unit given,
+    /// range 0–999, default 999. Writable while running.
+    register EasySetting21 {
+        address: 0x0771,
+        fields: WholeNumberFields,
+    },
+
+    /// F772 (0772): easy setting mode parameter 22 (a communication number), no setting unit given,
+    /// range 0–999, default 999. Writable while running.
+    register EasySetting22 {
+        address: 0x0772,
+        fields: WholeNumberFields,
+    },
+
+    /// F773 (0773): easy setting mode parameter 23 (a communication number), no setting unit given,
+    /// range 0–999, default 999. Writable while running.
+    register EasySetting23 {
+        address: 0x0773,
+        fields: WholeNumberFields,
+    },
+
+    /// F774 (0774): easy setting mode parameter 24 (a communication number), no setting unit given,
+    /// range 0–999, default 50. Writable while running.
+    register EasySetting24 {
+        address: 0x0774,
+        fields: WholeNumberFields,
+    },
+
+    /// F799 (0799): factory specific coefficient 7B, manufacturer setting, do not change, no
+    /// setting unit given, range not given, no default given. Writable while running.
+    register FactoryCoefficient7B {
+        address: 0x0799,
+        fields: WholeNumberFields,
+    },
+
+    /// F800 (0800): baud rate, default 4. Writable while running.
+    register BaudRate {
+        address: 0x0800,
+        fields: fieldset BaudRateFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum BaudRateValue -> u16 {
+                Baud9600: 3,
+                Baud19200: 4,
+                Baud38400: 5,
+            },
+        }
+    },
+
+    /// F801 (0801): parity, default 1. Writable while running.
+    register Parity {
+        address: 0x0801,
+        fields: fieldset ParityFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum ParityValue -> u16 {
+                /// No parity.
+                None: 0,
+                Even: 1,
+                Odd: 2,
+            },
+        }
+    },
+
+    /// F802 (0802): inverter number, in steps of 1 (comm unit; panel 1), range 0–247, default 0.
+    /// Writable while running.
+    register InverterNumber {
+        address: 0x0802,
+        fields: WholeNumberFields,
+    },
+
+    /// F803 (0803): communication time-out time, in s steps of 0.1 (comm unit; panel 0.1), range
+    /// 0.0: disabled, 0.1–100.0, default 0.0. Writable while running.
+    register CommunicationTimeout {
+        address: 0x0803,
+        fields: TenthsFields,
+    },
+
+    /// F804 (0804): communication time-out action, default 0. Writable while running.
+    register CommunicationTimeoutAction {
+        address: 0x0804,
+        fields: fieldset CommunicationTimeoutActionFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum CommunicationTimeoutActionValue -> u16 {
+                AlarmOnly: 0,
+                /// Trip (coast stop).
+                TripCoastStop: 1,
+                /// Trip (deceleration stop).
+                TripDecelerationStop: 2,
+            },
+        }
+    },
+
+    /// F805 (0805): communication waiting time, in s steps of 0.01 (comm unit; panel 0.01), range
+    /// 0.00–2.00, default 0.00. Writable while running.
+    register CommunicationWaitingTime {
+        address: 0x0805,
+        fields: HundredthsFields,
+    },
+
+    /// F808 (0808): communication time-out detection condition, default 1. Writable while running.
+    register CommunicationTimeoutCondition {
+        address: 0x0808,
+        fields: fieldset CommunicationTimeoutConditionFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum CommunicationTimeoutConditionValue -> u16 {
+                /// Valid at any time.
+                Always: 0,
+                /// While FMOD or CMOD selects communication.
+                Selected: 1,
+                /// 1 + during operation.
+                SelectedAndRunning: 2,
+            },
+        }
+    },
+
+    /// F829 (0829): selection of communication protocol, default 0. Writable while running.
+    register CommunicationProtocol {
+        address: 0x0829,
+        fields: fieldset CommunicationProtocolFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum CommunicationProtocolValue -> u16 {
+                /// Toshiba inverter protocol.
+                Toshiba: 0,
+                /// Modbus RTU protocol.
+                ModbusRtu: 1,
+            },
+        }
+    },
+
+    /// F870 (0870): block write data 1, default 0. Writable while running.
+    register BlockWriteData1 {
+        address: 0x0870,
+        fields: fieldset BlockWriteFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum BlockWriteValue -> u16 {
+                /// No selection.
+                None: 0,
+                /// Command information.
+                Command: 1,
+                /// Frequency command value.
+                FrequencyCommand: 3,
+                /// Output data on the terminal board.
+                TerminalOutput: 4,
+                /// Analog output for communication.
+                AnalogOutput: 5,
+            },
+        }
+    },
+
+    /// F871 (0871): block write data 2, default 0. Writable while running.
+    register BlockWriteData2 {
+        address: 0x0871,
+        fields: BlockWriteFields,
+    },
+
+    /// F875 (0875): block read data 1, default 0. Writable while running.
+    register BlockReadData1 {
+        address: 0x0875,
+        fields: fieldset BlockReadFields {
+            size-bytes: 2,
+
+            field value 15:0 -> uint as try enum BlockReadValue -> u16 {
+                /// No selection.
+                None: 0,
+                /// Status information.
+                Status: 1,
+                OutputFrequency: 2,
+                OutputCurrent: 3,
+                OutputVoltage: 4,
+                /// Alarm information.
+                Alarm: 5,
+                /// PID feedback value.
+                PidFeedback: 6,
+                /// Input terminal board monitor.
+                InputTerminals: 7,
+                /// Output terminal board monitor.
+                OutputTerminals: 8,
+                /// VI terminal board monitor.
+                ViTerminal: 9,
+            },
+        }
+    },
+
+    /// F876 (0876): block read data 2, default 0. Writable while running.
+    register BlockReadData2 {
+        address: 0x0876,
+        fields: BlockReadFields,
+    },
+
+    /// F877 (0877): block read data 3, default 0. Writable while running.
+    register BlockReadData3 {
+        address: 0x0877,
+        fields: BlockReadFields,
+    },
+
+    /// F878 (0878): block read data 4, default 0. Writable while running.
+    register BlockReadData4 {
+        address: 0x0878,
+        fields: BlockReadFields,
+    },
+
+    /// F879 (0879): block read data 5, default 0. Writable while running.
+    register BlockReadData5 {
+        address: 0x0879,
+        fields: BlockReadFields,
+    },
+
+    /// F880 (0880): free notes, in steps of 1 (comm unit; panel 1), range 0–65535, default 0.
+    /// Writable while running.
+    register FreeNotes {
+        address: 0x0880,
+        fields: WholeNumberFields,
+    },
+
+    /// A frequency in the drive's unit, 0.01 Hz (see `crate::Frequency`).
+    extern Frequency -> u16 {
+        infallible: allow,
+    },
+
+    /// A share of a rated value in the drive's unit, 0.01 %
+    /// (see `crate::Percent`).
+    extern Percent -> u16 {
+        infallible: allow,
+    },
+
+    extern SignedPercent -> u16 {
+        infallible: allow,
+    },
+
+    extern Power -> u16 {
+        infallible: allow,
+    },
+
+    extern Current -> u16 {
+        infallible: allow,
+    },
+
+    extern Voltage -> u16 {
+        infallible: allow,
+    },
+
+    extern TripCode -> u16 {
+        infallible: allow,
+    },
+}
