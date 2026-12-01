@@ -131,13 +131,17 @@ pub mod module {
         /// Run in `direction` at `frequency`: command and frequency in one
         /// block write (function 0x10 to 0x1870/0x1871). Needs the drive's
         /// F870 = 1 and F871 = 3, which take effect after a power cycle;
-        /// otherwise the drive answers exception 04.
+        /// otherwise the drive answers exception 04. Supported with
+        /// CMOD = 2 and FMOD = 3, what the `setup` example writes.
         ///
-        /// The command word carries command and frequency priority, so
-        /// CMOD and FMOD need not select RS485 (see `commands`). They still
-        /// matter for the communication time-out: the manuals word
-        /// F808 = 1 and 2 as "CMOD or FMOD selects RS485" (unchecked on a
-        /// drive whether FA00's priority alone counts).
+        /// The command word also carries command and frequency priority,
+        /// with which, by the manuals, CMOD and FMOD don't matter (see
+        /// `commands`). Unchecked on a drive, the frequency in the block
+        /// write in particular: with FMOD elsewhere the motor might run at
+        /// FMOD's frequency instead. CMOD and FMOD also bound the
+        /// communication time-out: the manuals word F808 = 1 and 2 as
+        /// "CMOD or FMOD selects RS485" (unchecked on a drive whether
+        /// FA00's priority alone counts).
         pub async_ fn start(
             &mut self,
             direction: Direction,
@@ -153,9 +157,10 @@ pub mod module {
                 })])
         }
 
-        /// FA01 alone: the frequency. The drive follows it while FMOD
-        /// selects RS485 or FA00's frequency priority is set — by any
-        /// command here since the last power cycle or reset.
+        /// FA01 alone: the frequency. The drive follows it with FMOD = 3;
+        /// by the manuals also while FA00's frequency priority is set, by
+        /// any command here since the last power cycle or reset
+        /// (unchecked on a drive).
         pub async_ fn set_frequency(&mut self, frequency: Frequency) -> Result<(), Error<I>> {
             maybe_await([self.registers
                 .frequency_command()

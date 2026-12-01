@@ -1,16 +1,21 @@
-//! Sets a VF-nC3 up to be run over RS485 and checks each setting back.
+//! Writes the supported setup for running a VF-nC3 over RS485 and checks
+//! each setting back.
 //!
 //! ```text
 //! cargo run --example setup -- /dev/ttyUSB0 [address] [baud] [parity]
 //! ```
 //!
-//! What `Vfd::start` needs is F870 = 1 and F871 = 3, which take effect
-//! only after the drive is turned off and on (RS485 manual E6581657,
-//! 5.1.5). Its command word carries FA00's command and frequency
-//! priority, so the drive follows it whatever CMOD and FMOD say (7.1).
-//! CMOD and FMOD are set to RS485 all the same, for the communication
-//! time-out: F808 = 2 counts it while CMOD or FMOD selects RS485 (6.3),
-//! and whether FA00's priority alone counts is unchecked on a drive.
+//! - CMOD = 2 and FMOD = 3: run commands and frequency over RS485.
+//! - F870 = 1 and F871 = 3: `Vfd::start`'s block write carries the
+//!   command and the frequency. They take effect only after the drive is
+//!   turned off and on (RS485 manual E6581657, 5.1.5).
+//! - A communication time-out: F803, F804, and F808 = 2, which counts it
+//!   while CMOD or FMOD selects RS485 and the drive runs (6.3).
+//!
+//! `start`'s command word also carries FA00's command and frequency
+//! priority, with which, by the manual (7.1), CMOD and FMOD wouldn't
+//! matter; unchecked on a drive, the block write's frequency in
+//! particular, so they are set here.
 //!
 //! Each setting goes to the drive's EEPROM, good for about 10,000 writes
 //! per parameter: one that the drive already holds is skipped. Run it
@@ -30,11 +35,11 @@ use toshiba_vfd::vf_nc3::parameters::{
 
 const SETTINGS: &[(&str, Setting)] = &[
     (
-        "CMOD: run commands over RS485 (for F808)",
+        "CMOD: run commands over RS485",
         command_mode(CommandMode::Rs485),
     ),
     (
-        "FMOD: frequency over RS485 (for F808)",
+        "FMOD: frequency over RS485",
         frequency_mode(FrequencyMode::Rs485),
     ),
     (

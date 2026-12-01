@@ -71,9 +71,8 @@ is a starting point for one of your own.
 - `examples/own/`: a transport that builds its frames and CRC itself, no
   Modbus crate (`rtu.rs`), and two examples on it:
   - `serial`: status, run, stop, fault reset;
-  - `setup`: writes what `Vfd::start` needs (F870, F871), a
-    communication time-out and the CMOD and FMOD it depends on, and
-    checks each back.
+  - `setup`: writes the supported drive setup (CMOD, FMOD, F870, F871)
+    and a communication time-out, and checks each back.
 - `examples/rmodbus/`: the same transport with the frames by
   [`rmodbus`](https://crates.io/crates/rmodbus); `rmodbus` reads the
   status, runs and stops.
@@ -100,18 +99,24 @@ output frequency 0.00 Hz
 
 ## Drive setup
 
-`Vfd::start` writes the command and the frequency in one block write;
-it needs F870 = 1 and F871 = 3 on the drive, which take effect after a
-power cycle (RS485 manual, 5.1.5). Without them the drive answers
-exception 04.
+The supported setup, the one `setup` writes and `Vfd::start` has run
+with on drives in service:
+
+- CMOD = 2 and FMOD = 3: run commands and frequency over RS485;
+- F870 = 1 and F871 = 3: `Vfd::start` writes the command and the
+  frequency in one block write. They take effect after a power cycle
+  (RS485 manual, 5.1.5); without them the drive answers exception 04.
 
 Every command word in `vf_nc3::commands`, the ones `Vfd`'s operations
-send, sets FA00's command and frequency priority (bits 15 and 14), so
-the drive follows FA00, FA01 and the block write whatever CMOD and FMOD
-say (RS485 manual, 7.1; instruction manual,
-5.5 and 6.19). The priority lasts until a power cycle, a reset or TYP;
-the next command sets it again. An input terminal set to 48/49 (forced
-local) overrides it.
+send, also sets FA00's command and frequency priority (bits 15 and 14).
+By the manuals, the drive then follows FA00 and FA01 whatever CMOD and
+FMOD say (RS485 manual, 7.1; instruction manual, 5.5 and 6.19), until a
+power cycle, a reset or TYP; an input terminal set to 48/49 (forced
+local) overrides it. Running on the priority alone, with CMOD and FMOD
+elsewhere, is unchecked on a drive, the frequency in the block write in
+particular: the manual implies it only by an example (5.1.5). Should it
+not hold, the motor runs at FMOD's frequency rather than the one given
+to `Vfd::start`.
 
 CMOD and FMOD still matter for the communication time-out (F803): with
 F808 = 1 (the default) or 2 it counts only while CMOD or FMOD selects

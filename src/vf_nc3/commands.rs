@@ -1,8 +1,10 @@
 //! The FA00 words for the usual commands. All carry command and frequency
-//! priority (bits 15 and 14), so the drive follows FA00 and FA01 whatever
-//! its CMOD and FMOD say (RS485 manual E6581657, 7.1; instruction manual
-//! E6581595, 5.5 and 6.19). The same holds for the block write's command
-//! word, which is written to FA00 (E6581657, 5.1.5).
+//! priority (bits 15 and 14). By the manuals, the drive then follows FA00
+//! and FA01 whatever its CMOD and FMOD say (RS485 manual E6581657, 7.1;
+//! instruction manual E6581595, 5.5 and 6.19), and the block write's
+//! command word is written to FA00 (E6581657, 5.1.5). Unchecked on a
+//! drive, the frequency in a block write in particular (the manual implies
+//! it only by an example): the supported setup is CMOD = 2 and FMOD = 3.
 //!
 //! The priority lasts until a word without it, a power cycle, a reset or
 //! TYP (factory settings); since every word here sets it again, only the
