@@ -83,6 +83,9 @@ fn run() -> Result<(), rtu::Error> {
         std::process::exit(2);
     }
     let mut vfd = Vfd::new(rtu::Rtu::open(&args.port, args.serial, args.address)?);
+    // F870 and F871, the registers that need a power cycle.
+    let block_write_registers = [BlockWriteSlot::First, BlockWriteSlot::Second]
+        .map(|slot| block_write(slot, BlockWriteData::None).register());
     let mut block_write_changed = false;
     for (what, setting) in SETTINGS {
         if vfd.holds(*setting)? {
@@ -95,7 +98,7 @@ fn run() -> Result<(), rtu::Error> {
             std::process::exit(1);
         }
         println!("written  {what}");
-        block_write_changed |= what.starts_with("F87");
+        block_write_changed |= block_write_registers.contains(&setting.register());
     }
     if block_write_changed {
         println!("turn the drive off and on: F870 and F871 take effect after that");
