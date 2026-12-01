@@ -134,6 +134,8 @@ pub enum TimeoutCondition {
 }
 
 /// F870, F871: what block write data 1 and 2 (0x1870, 0x1871) carry.
+/// A new value takes effect after a power cycle or reset (RS485 manual,
+/// 5.1.5).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum BlockWriteData {

@@ -1,6 +1,14 @@
 //! The FA00 words for the usual commands. All carry command and frequency
-//! priority (bits 15 and 14), so FA00 and FA01 take effect whatever the
-//! drive's CMOD and FMOD say — and keep it until a power cycle or reset.
+//! priority (bits 15 and 14), so the drive follows FA00 and FA01 whatever
+//! its CMOD and FMOD say (RS485 manual E6581657, 7.1; instruction manual
+//! E6581595, 5.5 and 6.19). The same holds for the block write's command
+//! word, which is written to FA00 (E6581657, 5.1.5).
+//!
+//! The priority lasts until a word without it, a power cycle, a reset or
+//! TYP (factory settings); since every word here sets it again, only the
+//! time between power-up and the first write is under CMOD and FMOD. An
+//! input terminal set to 48/49 (forced local) still overrides it, and
+//! emergency stop (bit 12) works without it.
 
 use super::CommandFields;
 use crate::Direction;

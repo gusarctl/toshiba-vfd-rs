@@ -1,6 +1,7 @@
 /// The supply a VF-nC3 is built for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[non_exhaustive]
 pub enum Supply {
     /// Three-phase 200/240 V: VFnC3-2xxxP.
     ThreePhase200V,

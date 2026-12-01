@@ -2,6 +2,7 @@
 /// VF-nC3 (manual, 5.3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[non_exhaustive]
 pub enum Exception {
     /// 01: the function, or 0x2B's MEI type, isn't supported.
     Command,

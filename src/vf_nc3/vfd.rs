@@ -47,6 +47,7 @@ pub struct Overload {
 /// FD46: where the frequency comes from now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[non_exhaustive]
 pub enum ActiveFrequency {
     Mode(FrequencyMode),
     /// Preset speeds take priority over any mode.
@@ -121,9 +122,22 @@ pub mod module {
             &mut self.registers
         }
 
+        /// The transport back, e.g. to close its port or hand it to
+        /// another drive's `Vfd`.
+        pub fn into_inner(self) -> I {
+            self.registers.free()
+        }
+
         /// Run in `direction` at `frequency`: command and frequency in one
-        /// block write (0x1870/0x1871). Needs the drive's F870 = 1 and
-        /// F871 = 3.
+        /// block write (function 0x10 to 0x1870/0x1871). Needs the drive's
+        /// F870 = 1 and F871 = 3, which take effect after a power cycle;
+        /// otherwise the drive answers exception 04.
+        ///
+        /// The command word carries command and frequency priority, so
+        /// CMOD and FMOD need not select RS485 (see `commands`). They still
+        /// matter for the communication time-out: the manuals word
+        /// F808 = 1 and 2 as "CMOD or FMOD selects RS485" (unchecked on a
+        /// drive whether FA00's priority alone counts).
         pub async_ fn start(
             &mut self,
             direction: Direction,
@@ -139,8 +153,9 @@ pub mod module {
                 })])
         }
 
-        /// FA01 alone: the frequency, while FA00's frequency priority or
-        /// FMOD selects RS485 — a running drive follows it.
+        /// FA01 alone: the frequency. The drive follows it while FMOD
+        /// selects RS485 or FA00's frequency priority is set — by any
+        /// command here since the last power cycle or reset.
         pub async_ fn set_frequency(&mut self, frequency: Frequency) -> Result<(), Error<I>> {
             maybe_await([self.registers
                 .frequency_command()
@@ -564,6 +579,17 @@ pub mod module {
             let words: Result<[u16; 2], _> =
                 block_on([vfd.exchange(commands::decelerate_to_stop(), Frequency::ZERO)]);
             assert_eq!(words, Err(ReplyError::Transport(())));
+        }
+
+        #[test]
+        fn into_inner_gives_the_transport_back() {
+            let mut vfd = vfd(&[]);
+            block_on([vfd.decelerate_to_stop()]).unwrap();
+            let recorder = vfd.into_inner();
+            assert_eq!(
+                recorder.transactions,
+                [("write", 0xFA00, std::vec![0xC0, 0x00])]
+            );
         }
 
         #[test]
