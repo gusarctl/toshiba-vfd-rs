@@ -69,7 +69,15 @@ const SETTINGS: &[(&str, Setting)] = &[
 ];
 
 fn main() {
-    if let Err(error) = run() {
+    let result = run();
+    // Whatever this run wrote: an earlier one may have stored F870/F871
+    // and failed before saying so, and the drive uses the old ones until
+    // it is turned off and on.
+    println!(
+        "F870/F871 take effect only after a power cycle: do one if they \
+         were changed since the drive was last turned on"
+    );
+    if let Err(error) = result {
         eprintln!("{error}");
         std::process::exit(1);
     }
@@ -83,10 +91,6 @@ fn run() -> Result<(), rtu::Error> {
         std::process::exit(2);
     }
     let mut vfd = Vfd::new(rtu::Rtu::open(&args.port, args.serial, args.address)?);
-    // F870 and F871, the registers that need a power cycle.
-    let block_write_registers = [BlockWriteSlot::First, BlockWriteSlot::Second]
-        .map(|slot| block_write(slot, BlockWriteData::None).register());
-    let mut block_write_changed = false;
     for (what, setting) in SETTINGS {
         if vfd.holds(*setting)? {
             println!("held     {what}");
@@ -98,10 +102,6 @@ fn run() -> Result<(), rtu::Error> {
             std::process::exit(1);
         }
         println!("written  {what}");
-        block_write_changed |= block_write_registers.contains(&setting.register());
-    }
-    if block_write_changed {
-        println!("turn the drive off and on: F870 and F871 take effect after that");
     }
     Ok(())
 }
