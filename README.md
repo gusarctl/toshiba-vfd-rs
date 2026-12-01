@@ -49,9 +49,10 @@ use toshiba_vfd::{Direction, Frequency};
 fn run<T: RegisterInterface<AddressType = u16>>(transport: T) -> Result<(), T::Error> {
     let mut vfd = Vfd::new(transport);
     vfd.start(Direction::Forward, Frequency::from_hz(25).unwrap())?;
-    let report = vfd.read_status()?;
-    println!("output frequency {}", report.frequency);
-    vfd.decelerate_to_stop()
+    let status = vfd.read_status();
+    vfd.decelerate_to_stop()?;
+    println!("output frequency {}", status?.frequency);
+    Ok(())
 }
 # use toshiba_vfd::device_driver::{FieldsetMetadata as M, RegisterInterfaceBase};
 # struct Zeros;
@@ -62,6 +63,11 @@ fn run<T: RegisterInterface<AddressType = u16>>(transport: T) -> Result<(), T::E
 # }
 # run(Zeros).unwrap();
 ```
+
+The stop goes out whatever became of the read. Once the link is lost,
+though, only the drive can stop the motor: set a communication time-out
+(F803, and F804 for what the drive does then), as the `setup` example
+does. The factory F803 = 0 has none.
 
 ## Examples
 
