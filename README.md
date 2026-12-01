@@ -166,6 +166,8 @@ trademarks of their respective owners.
 
 ## License
 
+Copyright 2026 Footbot Co.Ltd. (<https://footbot.co.th>).
+
 Licensed under either of
 
 - Apache License, Version 2.0
