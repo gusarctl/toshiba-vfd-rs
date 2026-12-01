@@ -10,7 +10,8 @@ repository = "https://github.com/gusarctl/toshiba-vfd-rs"
 readme = "README.md"
 keywords = ["toshiba", "vfd", "inverter", "modbus", "no-std"]
 categories = ["embedded", "no-std", "hardware-support"]
-exclude = [".github"]
+# Only these go into the package, whatever else lies in the working copy.
+include = ["src/**", "examples/**", "tests/**", "README.md", "LICENSE-*"]
 
 [dependencies]
 duplicate = "2.0"
