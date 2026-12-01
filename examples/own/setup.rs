@@ -1,9 +1,16 @@
-//! Sets a VF-nC3 up to be run over RS485 (what `Vfd::start` needs) and
-//! checks each setting back.
+//! Sets a VF-nC3 up to be run over RS485 and checks each setting back.
 //!
 //! ```text
 //! cargo run --example setup -- /dev/ttyUSB0 [address] [baud] [parity]
 //! ```
+//!
+//! What `Vfd::start` needs is F870 = 1 and F871 = 3, which take effect
+//! only after the drive is turned off and on (RS485 manual E6581657,
+//! 5.1.5). Its command word carries FA00's command and frequency
+//! priority, so the drive follows it whatever CMOD and FMOD say (7.1).
+//! CMOD and FMOD are set to RS485 all the same, for the communication
+//! time-out: F808 = 2 counts it while CMOD or FMOD selects RS485 (6.3),
+//! and whether FA00's priority alone counts is unchecked on a drive.
 //!
 //! Each setting goes to the drive's EEPROM, good for about 10,000 writes
 //! per parameter: one that the drive already holds is skipped. Run it
@@ -23,11 +30,11 @@ use toshiba_vfd::vf_nc3::parameters::{
 
 const SETTINGS: &[(&str, Setting)] = &[
     (
-        "CMOD: run commands over RS485",
+        "CMOD: run commands over RS485 (for F808)",
         command_mode(CommandMode::Rs485),
     ),
     (
-        "FMOD: frequency over RS485",
+        "FMOD: frequency over RS485 (for F808)",
         frequency_mode(FrequencyMode::Rs485),
     ),
     (
@@ -51,7 +58,7 @@ const SETTINGS: &[(&str, Setting)] = &[
         communication_timeout_action(TimeoutAction::TripCoastStop),
     ),
     (
-        "F808: a time-out counts while running",
+        "F808: a time-out counts while CMOD/FMOD select RS485 and running",
         communication_timeout_condition(TimeoutCondition::WhileCommunicationSelectedAndRunning),
     ),
 ];
@@ -71,6 +78,7 @@ fn run() -> Result<(), rtu::Error> {
         std::process::exit(2);
     }
     let mut vfd = Vfd::new(rtu::Rtu::open(&args.port, args.serial, args.address)?);
+    let mut block_write_changed = false;
     for (what, setting) in SETTINGS {
         if vfd.holds(*setting)? {
             println!("held     {what}");
@@ -82,6 +90,10 @@ fn run() -> Result<(), rtu::Error> {
             std::process::exit(1);
         }
         println!("written  {what}");
+        block_write_changed |= what.starts_with("F87");
+    }
+    if block_write_changed {
+        println!("turn the drive off and on: F870 and F871 take effect after that");
     }
     Ok(())
 }

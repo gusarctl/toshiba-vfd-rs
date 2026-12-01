@@ -8,8 +8,10 @@
 //! `stop` (along the deceleration ramp), `reset` (clears a trip).
 //!
 //! The drive talks Modbus RTU only with F829 = 1, set on its panel; its
-//! address is F802 (1–247 here), its line F800 and F801. `run` needs the
-//! settings `setup` writes.
+//! address is F802 (1–247 here), its line F800 and F801. `run` needs
+//! F870 = 1 and F871 = 3 and a power cycle after them (`setup` writes
+//! them). The status shows where the drive takes its commands and
+//! frequency from now (FD45, FD46).
 
 #[path = "rtu.rs"]
 mod rtu;
@@ -59,6 +61,8 @@ fn run() -> Result<(), rtu::Error> {
     println!("output frequency: {}", report.frequency);
     println!("status:           {:?}", report.status);
     println!("trip:             {:?}", vfd.trip_code()?);
+    println!("command source:   {:?}", vfd.command_source()?);
+    println!("frequency source: {:?}", vfd.frequency_source()?);
     let monitor = vfd.read_monitor()?;
     println!(
         "current {} %, DC bus {} %, output voltage {} % of the rating",
