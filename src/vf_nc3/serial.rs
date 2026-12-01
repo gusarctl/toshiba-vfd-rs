@@ -1,5 +1,5 @@
 //! The VF-nC3's serial line: its settings (F800, F801) and the timing a
-//! transport needs from them — the gap between frames (manual, 3.1) and how
+//! transport needs from them: the gap between frames (manual, 3.1) and how
 //! long a reply can take (Appendix 2).
 
 use core::time::Duration;
@@ -36,9 +36,9 @@ pub enum Parity {
 /// registers kept in RAM (see `write_processing_max`).
 pub const PROCESSING_MAX: Duration = Duration::from_millis(15);
 
-/// The drive's processing time after a write that goes to its EEPROM — a
-/// parameter (`parameters::Setting`, or `VfNc3`'s parameter registers),
-/// FA65–FA80.
+/// The drive's processing time after a write that goes to its EEPROM:
+/// a parameter (`parameters::Setting`, or `VfNc3`'s parameter registers)
+/// or FA65–FA80.
 pub const EEPROM_PROCESSING_MAX: Duration = Duration::from_millis(50);
 
 /// The processing time after a write starting at `register`: the

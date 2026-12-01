@@ -82,7 +82,7 @@ impl Frequency {
     }
 }
 
-/// A share of a rated value — current, voltage, overload: 0.01 %.
+/// A share of a rated value (current, voltage, overload), in 0.01 %.
 #[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Percent(u16);
 
@@ -95,8 +95,8 @@ impl Percent {
     }
 }
 
-/// A share that goes negative — torque while regenerating: 0.01 %, the
-/// register's two's complement.
+/// A share that can go negative, such as torque while regenerating, in
+/// 0.01 % (the register's two's complement).
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub struct SignedPercent(u16);
 

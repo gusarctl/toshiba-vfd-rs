@@ -1,6 +1,11 @@
 //! What a transport implements beyond `device-driver`'s register traits:
 //! each comes blocking and async, like `RegisterInterface` and
 //! `AsyncRegisterInterface`.
+//!
+//! The async traits here and `device-driver`'s `AsyncRegisterInterface`
+//! carry no `Send` bound, nor do the futures of `asynch::Vfd`: fine for
+//! embassy and other single-threaded executors, but not spawnable on a
+//! multi-threaded tokio runtime as they are.
 
 use crate::device_driver::RegisterInterfaceBase;
 
@@ -14,6 +19,8 @@ pub trait UnansweredWrite: RegisterInterfaceBase<AddressType = u16> {
 }
 
 /// `UnansweredWrite`, async.
+///
+/// No `Send` bound on its future (see the module docs).
 #[allow(async_fn_in_trait)]
 pub trait AsyncUnansweredWrite: RegisterInterfaceBase<AddressType = u16> {
     /// See `UnansweredWrite::write_unanswered`.
@@ -37,6 +44,8 @@ pub trait RawFunction: RegisterInterfaceBase<AddressType = u16> {
 }
 
 /// `RawFunction`, async.
+///
+/// No `Send` bound on its future (see the module docs).
 #[allow(async_fn_in_trait)]
 pub trait AsyncRawFunction: RegisterInterfaceBase<AddressType = u16> {
     /// See `RawFunction::raw_function`.
@@ -51,6 +60,7 @@ pub trait AsyncRawFunction: RegisterInterfaceBase<AddressType = u16> {
 /// The error of an operation whose reply the crate parses itself.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[non_exhaustive]
 pub enum ReplyError<E> {
     /// The transport's.
     Transport(E),

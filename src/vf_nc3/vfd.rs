@@ -1,5 +1,5 @@
-//! `Vfd`: the usual operations on one VF-nC3, over its register map —
-//! blocking in `blocking`, async in `asynch`, the same operations.
+//! `Vfd`: the usual operations on one VF-nC3, on top of its register map.
+//! The same operations come blocking (`blocking`) and async (`asynch`).
 
 use super::StatusFields;
 use super::parameters::FrequencyMode;
@@ -47,6 +47,7 @@ pub struct Overload {
 /// FD46: where the frequency comes from now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[non_exhaustive]
 pub enum ActiveFrequency {
     Mode(FrequencyMode),
     /// Preset speeds take priority over any mode.
@@ -98,8 +99,9 @@ pub mod module {
     /// says otherwise.
     ///
     /// `Ok` means the drive answered. An `Err` does not mean the drive
-    /// didn't act: on a lost reply the command may well have run — what
-    /// to do then (stop it again, stop polling it) is the caller's.
+    /// didn't act: if the reply was lost, the command may well have run.
+    /// What to do then (stop it again, stop polling it) is up to the
+    /// caller.
     pub struct Vfd<I> {
         registers: VfNc3<I>,
     }
@@ -114,16 +116,36 @@ pub mod module {
             }
         }
 
-        /// The register map, for what the operations here don't cover —
-        /// the parameters included (writing one stores it in EEPROM, see
+        /// The register map, for anything the operations here don't cover,
+        /// parameters included (writing one stores it in EEPROM, see
         /// `parameters`).
         pub fn registers(&mut self) -> &mut VfNc3<I> {
             &mut self.registers
         }
 
+        /// The transport back, e.g. to close its port or hand it to
+        /// another drive's `Vfd`.
+        pub fn into_inner(self) -> I {
+            self.registers.free()
+        }
+
         /// Run in `direction` at `frequency`: command and frequency in one
-        /// block write (0x1870/0x1871). Needs the drive's F870 = 1 and
-        /// F871 = 3.
+        /// block write (function 0x10 to 0x1870/0x1871). Needs exactly the
+        /// drive's F870 = 1 and F871 = 3, which take effect after a power
+        /// cycle. The drive answers exception 04 only when they are 0 or
+        /// it is busy; a wrong non-zero pair goes undetected, the two words
+        /// written to whatever registers it selects (RS485 manual, 5.1.5).
+        /// Supported with CMOD = 2 and FMOD = 3, what the `setup` example
+        /// writes.
+        ///
+        /// The command word also carries command and frequency priority,
+        /// with which, by the manuals, CMOD and FMOD don't matter (see
+        /// `commands`). Unchecked on a drive, the frequency in the block
+        /// write in particular: with FMOD elsewhere the motor might run at
+        /// FMOD's frequency instead. CMOD and FMOD also bound the
+        /// communication time-out: the manuals word F808 = 1 and 2 as
+        /// "CMOD or FMOD selects RS485" (unchecked on a drive whether
+        /// FA00's priority alone counts).
         pub async_ fn start(
             &mut self,
             direction: Direction,
@@ -139,15 +161,19 @@ pub mod module {
                 })])
         }
 
-        /// FA01 alone: the frequency, while FA00's frequency priority or
-        /// FMOD selects RS485 — a running drive follows it.
+        /// FA01 alone: the frequency. The drive follows it with FMOD = 3;
+        /// by the manuals also while FA00's frequency priority is set: by
+        /// any `commands` word since the last power cycle, reset, or word
+        /// without it (unchecked on a drive).
         pub async_ fn set_frequency(&mut self, frequency: Frequency) -> Result<(), Error<I>> {
             maybe_await([self.registers
                 .frequency_command()
                 .write_op(|fields| fields.set_frequency(frequency))])
         }
 
-        /// Write FA00: any command word, `commands` has the usual ones.
+        /// Write FA00: any command word, `commands` has the usual ones. A
+        /// word without bits 14 and 15 ends the command and frequency
+        /// priority the `commands` words set (see `commands`).
         pub async_ fn command(&mut self, command: CommandFields) -> Result<(), Error<I>> {
             maybe_await([self.registers
                 .command()
@@ -165,15 +191,15 @@ pub mod module {
         }
 
         /// Stop along the ramp, forced DC braking pulsed on and straight
-        /// back off — two transactions. Releasing the bit starts the
+        /// back off, in two transactions. Releasing the bit starts the
         /// F252-timed braking the drive ends by itself; held, it would
         /// brake indefinitely (`commands::dc_brake_to_stop`).
         ///
         /// The release is sent whatever became of the first write: a
         /// write whose reply was lost may well have set the bit. `Ok`
         /// only when both were answered; otherwise the first error, and
-        /// the bit may be set — send `decelerate_to_stop` until one is
-        /// answered, that releases it.
+        /// the bit may still be set. Send `decelerate_to_stop` until it is
+        /// answered; that releases it.
         ///
         /// Not cancel-safe: dropping the future between the two writes
         /// leaves the bit set, with the same remedy.
@@ -409,8 +435,8 @@ pub mod module {
             Ok(u16::from_be_bytes(data))
         }
 
-        /// Write `setting` to the drive's RAM and EEPROM — about 10,000
-        /// writes per parameter: for provisioning, not at run time. Most
+        /// Write `setting` to the drive's RAM and EEPROM, which lasts about
+        /// 10,000 writes per parameter: for provisioning, not at run time. Most
         /// parameters take effect only after the drive's reset.
         pub async_ fn write_setting(&mut self, setting: Setting) -> Result<(), Error<I>> {
             let mut data = setting.value().to_be_bytes();
@@ -464,7 +490,7 @@ pub mod module {
 
         /// Block write and read (0x17): `command` and `frequency` into
         /// FA00/FA01 through block write data 1–2, and `N` (2–5) words
-        /// back — what F875–F879 select — in one transaction. Needs the
+        /// back (the ones F875–F879 select), in one transaction. Needs the
         /// drive's F870 = 1 and F871 = 3, as `start`.
         pub async_ fn exchange<const N: usize>(
             &mut self,
@@ -564,6 +590,17 @@ pub mod module {
             let words: Result<[u16; 2], _> =
                 block_on([vfd.exchange(commands::decelerate_to_stop(), Frequency::ZERO)]);
             assert_eq!(words, Err(ReplyError::Transport(())));
+        }
+
+        #[test]
+        fn into_inner_gives_the_transport_back() {
+            let mut vfd = vfd(&[]);
+            block_on([vfd.decelerate_to_stop()]).unwrap();
+            let recorder = vfd.into_inner();
+            assert_eq!(
+                recorder.transactions,
+                [("write", 0xFA00, std::vec![0xC0, 0x00])]
+            );
         }
 
         #[test]

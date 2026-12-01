@@ -4,11 +4,13 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.95"
 description = "Toshiba VF-nC3 inverter over Modbus RTU: its registers as types, no_std, any transport"
+authors = ["Footbot Co.Ltd."]
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/gusarctl/toshiba-vfd-rs"
 readme = "README.md"
 keywords = ["toshiba", "vfd", "inverter", "modbus", "no-std"]
 categories = ["embedded", "no-std", "hardware-support"]
+exclude = [".github"]
 
 [dependencies]
 duplicate = "2.0"

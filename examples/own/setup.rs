@@ -1,9 +1,21 @@
-//! Sets a VF-nC3 up to be run over RS485 (what `Vfd::start` needs) and
-//! checks each setting back.
+//! Writes the supported setup for running a VF-nC3 over RS485 and checks
+//! each setting back.
 //!
 //! ```text
 //! cargo run --example setup -- /dev/ttyUSB0 [address] [baud] [parity]
 //! ```
+//!
+//! - CMOD = 2 and FMOD = 3: run commands and frequency over RS485.
+//! - F870 = 1 and F871 = 3: `Vfd::start`'s block write carries the
+//!   command and the frequency. They take effect only after the drive is
+//!   turned off and on (RS485 manual E6581657, 5.1.5).
+//! - A communication time-out: F803, F804, and F808 = 2, which counts it
+//!   while CMOD or FMOD selects RS485 and the drive runs (6.3).
+//!
+//! `start`'s command word also carries FA00's command and frequency
+//! priority, with which, by the manual (7.1), CMOD and FMOD wouldn't
+//! matter; unchecked on a drive, the block write's frequency in
+//! particular, so they are set here.
 //!
 //! Each setting goes to the drive's EEPROM, good for about 10,000 writes
 //! per parameter: one that the drive already holds is skipped. Run it
@@ -51,13 +63,21 @@ const SETTINGS: &[(&str, Setting)] = &[
         communication_timeout_action(TimeoutAction::TripCoastStop),
     ),
     (
-        "F808: a time-out counts while running",
+        "F808: a time-out counts while CMOD/FMOD select RS485 and running",
         communication_timeout_condition(TimeoutCondition::WhileCommunicationSelectedAndRunning),
     ),
 ];
 
 fn main() {
-    if let Err(error) = run() {
+    let result = run();
+    // Whatever this run wrote: an earlier one may have stored F870/F871
+    // and failed before saying so, and the drive uses the old ones until
+    // it is turned off and on.
+    println!(
+        "F870/F871 take effect only after a power cycle: do one if they \
+         were changed since the drive was last turned on"
+    );
+    if let Err(error) = result {
         eprintln!("{error}");
         std::process::exit(1);
     }

@@ -37,8 +37,8 @@ mod tests {
     use crate::test_support::Recorder;
 
     /// A parameter written through the map lands at its communication
-    /// number, its value typed — the same write as the `parameters`
-    /// builder makes.
+    /// number with its value typed. It is the same write as the one the
+    /// `parameters` builder makes.
     #[test]
     fn parameters_are_registers_at_their_communication_numbers() {
         let mut map = VfNc3::new(Recorder::replying(&[0x00, 0x02]));

@@ -357,7 +357,7 @@ device VfNc3 {
             size-bytes: 2,
 
             /// The panel works from `ExternalKeys` (FA11) instead of its own
-            /// keys — the STOP key no longer stops the drive.
+            /// keys, so the STOP key no longer stops the drive.
             field external 0 -> bool,
         },
     },
@@ -535,7 +535,7 @@ device VfNc3 {
         },
     },
 
-    /// FA87: write 1, read it back later — 0 means the drive has reset since.
+    /// FA87: write 1 and read it back later; 0 means the drive has reset since.
     register ResetInformation {
         address: 0xFA87,
         access: RW,
@@ -873,8 +873,8 @@ device VfNc3 {
     },
 
     /// FC91, alarm information 1: warnings that don't trip the drive.
-    /// Bits 8, 9, 11 and 12 are undefined and unstable — the manual says
-    /// not to judge by them.
+    /// Bits 8, 9, 11 and 12 are undefined and unstable; the manual says not
+    /// to rely on them.
     register Alarm {
         address: 0xFC91,
         access: RO,
@@ -1380,7 +1380,7 @@ device VfNc3 {
     /// F108 (0108): always active function selection 1, input terminal function number (11.6), in
     /// steps of 1 (comm unit; panel 1), range 0–7, 10–123, default 0 (no function). Not writable
     /// while running (11.8).
-    /// FIXME: the manual prints '0-7, 10-123' and under it '7, 8: -' (7 is STN, 8 RES in 11.6);
+    /// Unchecked: the manual prints '0-7, 10-123' and under it '7, 8: -' (7 is STN, 8 RES in 11.6);
     /// whether the drive takes 7 and 8 is unchecked
     register AlwaysActiveFunction1 {
         address: 0x0108,
@@ -1410,7 +1410,7 @@ device VfNc3 {
     /// F110 (0110): always active function selection 2, input terminal function number (11.6), in
     /// steps of 1 (comm unit; panel 1), range 0–7, 10–123, default 6 (ST). Not writable while
     /// running (11.8).
-    /// FIXME: the manual prints '0-7, 10-123' and under it '7, 8: -' (7 is STN, 8 RES in 11.6);
+    /// Unchecked: the manual prints '0-7, 10-123' and under it '7, 8: -' (7 is STN, 8 RES in 11.6);
     /// whether the drive takes 7 and 8 is unchecked
     register AlwaysActiveFunction2 {
         address: 0x0110,
@@ -2388,7 +2388,7 @@ device VfNc3 {
 
     /// F619 (0619): over-torque detection hysteresis, in % steps of 0.01 (comm unit; panel 1),
     /// range 0–100, default 10. Writable while running.
-    /// FIXME: the manual gives the minimum setting unit as '1/0.01' (panel 1 %, communication
+    /// Unchecked: the manual gives the minimum setting unit as '1/0.01' (panel 1 %, communication
     /// 0.01 %), unlike the other % parameters; the register's scale is unchecked on a drive
     register OverTorqueHysteresis {
         address: 0x0619,

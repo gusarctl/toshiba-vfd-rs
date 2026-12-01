@@ -1,6 +1,6 @@
 //! A transport for the tests: records every transaction, answers reads
-//! from a canned reply, and never waits — so the async facades run with
-//! `now`.
+//! from a canned reply, and never waits, so the async facades can run
+//! with `now`.
 
 extern crate std;
 
