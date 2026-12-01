@@ -121,8 +121,9 @@ Every command word in `vf_nc3::commands`, the ones `Vfd`'s operations
 send, also sets FA00's command and frequency priority (bits 15 and 14).
 By the manuals, the drive then follows FA00 and FA01 whatever CMOD and
 FMOD say (RS485 manual, 7.1; instruction manual, 5.5 and 6.19), until a
-power cycle, a reset or TYP; an input terminal set to 48/49 (forced
-local) overrides it. Running on the priority alone, with CMOD and FMOD
+word without it (one sent with `Vfd::command` without bits 14 and 15
+ends it), a power cycle, a reset or TYP; an input terminal set to 48/49
+(forced local) overrides it. Running on the priority alone, with CMOD and FMOD
 elsewhere, is unchecked on a drive, the frequency in the block write in
 particular: the manual implies it only by an example (5.1.5). Should it
 not hold, the motor runs at FMOD's frequency rather than the one given

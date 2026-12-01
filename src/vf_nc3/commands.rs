@@ -6,8 +6,9 @@
 //! drive, the frequency in a block write in particular (the manual implies
 //! it only by an example): the supported setup is CMOD = 2 and FMOD = 3.
 //!
-//! The priority lasts until a word without it, a power cycle, a reset or
-//! TYP (factory settings); since every word here sets it again, only the
+//! The priority lasts until a word without it (e.g. one sent with
+//! `Vfd::command` without bits 14 and 15), a power cycle, a reset or TYP
+//! (factory settings); since every word here sets it again, only the
 //! time between power-up and the first write is under CMOD and FMOD. An
 //! input terminal set to 48/49 (forced local) still overrides it, and
 //! emergency stop (bit 12) works without it.

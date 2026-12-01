@@ -161,16 +161,18 @@ pub mod module {
         }
 
         /// FA01 alone: the frequency. The drive follows it with FMOD = 3;
-        /// by the manuals also while FA00's frequency priority is set, by
-        /// any command here since the last power cycle or reset
-        /// (unchecked on a drive).
+        /// by the manuals also while FA00's frequency priority is set: by
+        /// any `commands` word since the last power cycle, reset, or word
+        /// without it (unchecked on a drive).
         pub async_ fn set_frequency(&mut self, frequency: Frequency) -> Result<(), Error<I>> {
             maybe_await([self.registers
                 .frequency_command()
                 .write_op(|fields| fields.set_frequency(frequency))])
         }
 
-        /// Write FA00: any command word, `commands` has the usual ones.
+        /// Write FA00: any command word, `commands` has the usual ones. A
+        /// word without bits 14 and 15 ends the command and frequency
+        /// priority the `commands` words set (see `commands`).
         pub async_ fn command(&mut self, command: CommandFields) -> Result<(), Error<I>> {
             maybe_await([self.registers
                 .command()
