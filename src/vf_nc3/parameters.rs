@@ -61,6 +61,7 @@ const fn checked(register: u16, value: Option<u16>) -> Option<Setting> {
 /// CMOD: where run/stop commands come from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[non_exhaustive]
 pub enum CommandMode {
     Terminals = 0,
     Panel = 1,
@@ -81,6 +82,7 @@ impl CommandMode {
 /// FMOD: where the frequency command comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[non_exhaustive]
 pub enum FrequencyMode {
     TerminalVi = 0,
     /// Setting dial, saved when its centre is pressed.
