@@ -109,9 +109,13 @@ The supported setup, the one `setup` writes and `Vfd::start` has run
 with on drives in service:
 
 - CMOD = 2 and FMOD = 3: run commands and frequency over RS485;
-- F870 = 1 and F871 = 3: `Vfd::start` writes the command and the
-  frequency in one block write. They take effect after a power cycle
-  (RS485 manual, 5.1.5); without them the drive answers exception 04.
+- F870 = 1 and F871 = 3, exactly: `Vfd::start` writes the command and
+  the frequency in one block write, to the registers F870 and F871
+  select. They take effect after a power cycle (RS485 manual, 5.1.5).
+  The drive answers exception 04 only when they are 0 (deselected) or
+  it is busy; a wrong non-zero pair goes undetected: F870 = 3 and
+  F871 = 1 would write the command word as the frequency and the
+  frequency into FA00.
 
 Every command word in `vf_nc3::commands`, the ones `Vfd`'s operations
 send, also sets FA00's command and frequency priority (bits 15 and 14).

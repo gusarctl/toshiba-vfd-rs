@@ -129,10 +129,13 @@ pub mod module {
         }
 
         /// Run in `direction` at `frequency`: command and frequency in one
-        /// block write (function 0x10 to 0x1870/0x1871). Needs the drive's
-        /// F870 = 1 and F871 = 3, which take effect after a power cycle;
-        /// otherwise the drive answers exception 04. Supported with
-        /// CMOD = 2 and FMOD = 3, what the `setup` example writes.
+        /// block write (function 0x10 to 0x1870/0x1871). Needs exactly the
+        /// drive's F870 = 1 and F871 = 3, which take effect after a power
+        /// cycle. The drive answers exception 04 only when they are 0 or
+        /// it is busy; a wrong non-zero pair goes undetected, the two words
+        /// written to whatever registers it selects (RS485 manual, 5.1.5).
+        /// Supported with CMOD = 2 and FMOD = 3, what the `setup` example
+        /// writes.
         ///
         /// The command word also carries command and frequency priority,
         /// with which, by the manuals, CMOD and FMOD don't matter (see
