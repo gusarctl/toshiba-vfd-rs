@@ -177,7 +177,7 @@ trademarks of their respective owners.
 
 ## License
 
-Copyright 2026 Footbot Co.Ltd. (<https://footbot.co.th>).
+Copyright 2026 Footbot Co.Ltd.
 
 Licensed under either of
 
