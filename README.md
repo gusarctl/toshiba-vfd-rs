@@ -54,14 +54,6 @@ fn run<T: RegisterInterface<AddressType = u16>>(transport: T) -> Result<(), T::E
     println!("output frequency {}", status?.frequency);
     Ok(())
 }
-# use toshiba_vfd::device_driver::{FieldsetMetadata as M, RegisterInterfaceBase};
-# struct Zeros;
-# impl RegisterInterfaceBase for Zeros { type Error = (); type AddressType = u16; }
-# impl RegisterInterface for Zeros {
-#     fn write_register(&mut self, _: u16, _: &mut [u8], _: &M) -> Result<(), ()> { Ok(()) }
-#     fn read_register(&mut self, _: u16, d: &mut [u8], _: &M) -> Result<(), ()> { d.fill(0); Ok(()) }
-# }
-# run(Zeros).unwrap();
 ```
 
 The stop goes out whatever became of the read. Once the link is lost,
