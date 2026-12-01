@@ -13,8 +13,9 @@ Toshiba TOSVERT VF-nC3 inverters over their RS485 communication
   the same operations.
 - Any transport: no serial port, timer or runtime of its own.
 
-Other TOSVERT series share the communication numbers but may differ in
-bits and block writes; only the VF-nC3 is checked.
+A module per model (`vf_nc3`) and the types the models share. Other
+TOSVERT series share the communication numbers but may differ in bits
+and block writes; only the VF-nC3 is checked.
 
 ## Transport
 
@@ -34,16 +35,32 @@ read or write:
 `vf_nc3::serial` has the line settings and how long the drive takes to
 answer each kind of write.
 
+The async traits and the futures of `asynch::Vfd` carry no `Send` bound:
+fine for embassy and other single-threaded executors, but not spawnable
+on a multi-threaded tokio runtime as they are.
+
 With a transport, the drive's operations are calls on `Vfd`:
 
 ```rust
+use toshiba_vfd::device_driver::RegisterInterface;
 use toshiba_vfd::vf_nc3::blocking::Vfd;
 use toshiba_vfd::{Direction, Frequency};
 
-let mut vfd = Vfd::new(transport);
-vfd.start(Direction::Forward, Frequency::from_hz(25).unwrap())?;
-let report = vfd.read_status()?;
-vfd.decelerate_to_stop()?;
+fn run<T: RegisterInterface<AddressType = u16>>(transport: T) -> Result<(), T::Error> {
+    let mut vfd = Vfd::new(transport);
+    vfd.start(Direction::Forward, Frequency::from_hz(25).unwrap())?;
+    let report = vfd.read_status()?;
+    println!("output frequency {}", report.frequency);
+    vfd.decelerate_to_stop()
+}
+# use toshiba_vfd::device_driver::{FieldsetMetadata as M, RegisterInterfaceBase};
+# struct Zeros;
+# impl RegisterInterfaceBase for Zeros { type Error = (); type AddressType = u16; }
+# impl RegisterInterface for Zeros {
+#     fn write_register(&mut self, _: u16, _: &mut [u8], _: &M) -> Result<(), ()> { Ok(()) }
+#     fn read_register(&mut self, _: u16, d: &mut [u8], _: &M) -> Result<(), ()> { d.fill(0); Ok(()) }
+# }
+# run(Zeros).unwrap();
 ```
 
 ## Examples
@@ -54,8 +71,9 @@ is a starting point for one of your own.
 - `examples/own/`: a transport that builds its frames and CRC itself, no
   Modbus crate (`rtu.rs`), and two examples on it:
   - `serial`: status, run, stop, fault reset;
-  - `setup`: writes what `Vfd::start` needs over RS485 (CMOD, FMOD, F870,
-    F871) and a communication time-out, and checks each back.
+  - `setup`: writes what `Vfd::start` needs (F870, F871), a
+    communication time-out and the CMOD and FMOD it depends on, and
+    checks each back.
 - `examples/rmodbus/`: the same transport with the frames by
   [`rmodbus`](https://crates.io/crates/rmodbus); `rmodbus` reads the
   status, runs and stops.
@@ -83,8 +101,24 @@ output frequency 0.00 Hz
 ## Drive setup
 
 `Vfd::start` writes the command and the frequency in one block write;
-it needs F870 = 1 and F871 = 3 on the drive. The command and frequency
-sources (CMOD, FMOD) select RS485 for the drive to follow them.
+it needs F870 = 1 and F871 = 3 on the drive, which take effect after a
+power cycle (RS485 manual, 5.1.5). Without them the drive answers
+exception 04.
+
+Every command word in `vf_nc3::commands`, the ones `Vfd`'s operations
+send, sets FA00's command and frequency priority (bits 15 and 14), so
+the drive follows FA00, FA01 and the block write whatever CMOD and FMOD
+say (RS485 manual, 7.1; instruction manual,
+5.5 and 6.19). The priority lasts until a power cycle, a reset or TYP;
+the next command sets it again. An input terminal set to 48/49 (forced
+local) overrides it.
+
+CMOD and FMOD still matter for the communication time-out (F803): with
+F808 = 1 (the default) or 2 it counts only while CMOD or FMOD selects
+RS485 (RS485 manual, 6.3). Whether FA00's priority alone counts as
+selecting RS485 the manuals don't say; unchecked on a drive. `setup`
+sets CMOD and FMOD to RS485 for that.
+
 `vf_nc3::parameters` has these and the other parameters as `Setting`s
 to write.
 
@@ -104,8 +138,8 @@ Known gaps:
 
 The parameter table was transcribed from the instruction manual and
 checked against it. Two entries are printed ambiguously in the manual
-itself and are marked `FIXME` in the register map: the function numbers
-F108 and F110 take, and the communication scale of F619.
+itself and are marked `Unchecked` in the register map: the function
+numbers F108 and F110 take, and the communication scale of F619.
 
 ## Manuals
 
@@ -129,7 +163,9 @@ trademarks of their respective owners.
 
 Licensed under either of
 
-- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
-- MIT license ([LICENSE-MIT](LICENSE-MIT))
+- Apache License, Version 2.0
+  ([LICENSE-APACHE](https://github.com/gusarctl/toshiba-vfd-rs/blob/main/LICENSE-APACHE))
+- MIT license
+  ([LICENSE-MIT](https://github.com/gusarctl/toshiba-vfd-rs/blob/main/LICENSE-MIT))
 
 at your option.
