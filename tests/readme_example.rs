@@ -51,11 +51,13 @@ impl RegisterInterface for Drive {
 /// The README shows this file's example as it is.
 #[test]
 fn the_readme_shows_this_example() {
-    let source = include_str!("readme_example.rs");
-    let start = source.find("// README example: start\n").unwrap();
+    // A checkout with core.autocrlf has CRLF line ends: compare in LF.
+    let source = include_str!("readme_example.rs").replace("\r\n", "\n");
+    let readme = include_str!("../README.md").replace("\r\n", "\n");
+    const START: &str = "// README example: start\n";
+    let start = source.find(START).unwrap() + START.len();
     let end = source.find("// README example: end\n").unwrap();
-    let example = &source[start + "// README example: start\n".len()..end];
-    assert!(include_str!("../README.md").contains(example));
+    assert!(readme.contains(&source[start..end]));
 }
 
 #[test]
