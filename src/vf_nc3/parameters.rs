@@ -190,31 +190,37 @@ pub enum Protocol {
 }
 
 /// CMOD (0x0003).
+#[must_use = "a setting does nothing until written, e.g. with `Vfd::write_setting`"]
 pub const fn command_mode(mode: CommandMode) -> Setting {
     setting(0x0003, mode as u16)
 }
 
 /// FMOD (0x0004).
+#[must_use = "a setting does nothing until written, e.g. with `Vfd::write_setting`"]
 pub const fn frequency_mode(mode: FrequencyMode) -> Setting {
     setting(0x0004, mode as u16)
 }
 
 /// ACC (0x0009): acceleration time 1, 0.0–3000 s in 0.1 s.
+#[must_use = "a setting does nothing until written, e.g. with `Vfd::write_setting`"]
 pub const fn acceleration_time(time: Duration) -> Option<Setting> {
     checked(0x0009, tenths(time, 30000))
 }
 
 /// DEC (0x0010): deceleration time 1, 0.0–3000 s in 0.1 s.
+#[must_use = "a setting does nothing until written, e.g. with `Vfd::write_setting`"]
 pub const fn deceleration_time(time: Duration) -> Option<Setting> {
     checked(0x0010, tenths(time, 30000))
 }
 
 /// F127 (0x0127).
+#[must_use = "a setting does nothing until written, e.g. with `Vfd::write_setting`"]
 pub const fn input_logic(logic: InputLogic) -> Setting {
     setting(0x0127, logic as u16)
 }
 
 /// F250 (0x0250): DC braking starting frequency; 0 Hz: none.
+#[must_use = "a setting does nothing until written, e.g. with `Vfd::write_setting`"]
 pub const fn dc_braking_start_frequency(frequency: Frequency) -> Option<Setting> {
     // FH, the drive's maximum frequency, goes up to 400 Hz.
     if frequency.raw() > 40000 {
@@ -224,6 +230,7 @@ pub const fn dc_braking_start_frequency(frequency: Frequency) -> Option<Setting>
 }
 
 /// F251 (0x0251): DC braking current, 0–100 %.
+#[must_use = "a setting does nothing until written, e.g. with `Vfd::write_setting`"]
 pub const fn dc_braking_current(percent: u8) -> Option<Setting> {
     if percent > 100 {
         return None;
@@ -232,11 +239,13 @@ pub const fn dc_braking_current(percent: u8) -> Option<Setting> {
 }
 
 /// F252 (0x0252): DC braking time, 0.0–25.5 s in 0.1 s.
+#[must_use = "a setting does nothing until written, e.g. with `Vfd::write_setting`"]
 pub const fn dc_braking_time(time: Duration) -> Option<Setting> {
     checked(0x0252, tenths(time, 255))
 }
 
 /// F300 (0x0300): PWM carrier frequency, 2.0–16.0 kHz, in 0.1 kHz.
+#[must_use = "a setting does nothing until written, e.g. with `Vfd::write_setting`"]
 pub const fn carrier_frequency_tenths_khz(tenths_khz: u16) -> Option<Setting> {
     if tenths_khz < 20 || tenths_khz > 160 {
         return None;
@@ -245,11 +254,13 @@ pub const fn carrier_frequency_tenths_khz(tenths_khz: u16) -> Option<Setting> {
 }
 
 /// F800 (0x0800). Takes effect after the drive's reset.
+#[must_use = "a setting does nothing until written, e.g. with `Vfd::write_setting`"]
 pub const fn baud_rate(rate: BaudRate) -> Setting {
     setting(0x0800, rate as u16)
 }
 
 /// F801 (0x0801). Takes effect after the drive's reset.
+#[must_use = "a setting does nothing until written, e.g. with `Vfd::write_setting`"]
 pub const fn parity(parity: Parity) -> Setting {
     setting(0x0801, parity as u16)
 }
@@ -257,6 +268,7 @@ pub const fn parity(parity: Parity) -> Setting {
 /// F802 (0x0802): the drive's address on the bus, 0–247. Takes effect at
 /// once — the drive answers the write at its old address and the next
 /// request at the new one.
+#[must_use = "a setting does nothing until written, e.g. with `Vfd::write_setting`"]
 pub const fn inverter_number(address: u8) -> Option<Setting> {
     if address > 247 {
         return None;
@@ -265,18 +277,21 @@ pub const fn inverter_number(address: u8) -> Option<Setting> {
 }
 
 /// F829 (0x0829). Takes effect after the drive's reset.
+#[must_use = "a setting does nothing until written, e.g. with `Vfd::write_setting`"]
 pub const fn protocol(protocol: Protocol) -> Setting {
     setting(0x0829, protocol as u16)
 }
 
 /// F880 (0x0880): a number of the user's own kept by the drive — a serial
 /// number, the drive's role in the machine. Doesn't affect the drive.
+#[must_use = "a setting does nothing until written, e.g. with `Vfd::write_setting`"]
 pub const fn free_notes(value: u16) -> Setting {
     setting(0x0880, value)
 }
 
 /// F803 (0x0803): communication time-out, 0.1–100.0 s in 0.1 s; `None`:
 /// disabled. `None` back for a time outside that or between tenths.
+#[must_use = "a setting does nothing until written, e.g. with `Vfd::write_setting`"]
 pub const fn communication_timeout(time: Option<Duration>) -> Option<Setting> {
     match time {
         Some(time) => match tenths(time, 1000) {
@@ -292,6 +307,7 @@ pub const fn communication_timeout(time: Option<Duration>) -> Option<Setting> {
 /// 0.01–2.00 s in 0.01 s, for a master or a converter slow to turn the
 /// line around; `None`: as fast as it can (the default). Needs CPU1
 /// version 108 or later. `serial::Serial::response_time` assumes `None`.
+#[must_use = "a setting does nothing until written, e.g. with `Vfd::write_setting`"]
 pub const fn send_waiting_time(time: Option<Duration>) -> Option<Setting> {
     match time {
         Some(time) => {
@@ -311,21 +327,25 @@ pub const fn send_waiting_time(time: Option<Duration>) -> Option<Setting> {
 }
 
 /// F804 (0x0804).
+#[must_use = "a setting does nothing until written, e.g. with `Vfd::write_setting`"]
 pub const fn communication_timeout_action(action: TimeoutAction) -> Setting {
     setting(0x0804, action as u16)
 }
 
 /// F808 (0x0808).
+#[must_use = "a setting does nothing until written, e.g. with `Vfd::write_setting`"]
 pub const fn communication_timeout_condition(condition: TimeoutCondition) -> Setting {
     setting(0x0808, condition as u16)
 }
 
 /// F870, F871 (0x0870, 0x0871).
+#[must_use = "a setting does nothing until written, e.g. with `Vfd::write_setting`"]
 pub const fn block_write(slot: BlockWriteSlot, data: BlockWriteData) -> Setting {
     setting(0x0870 + slot as u16, data as u16)
 }
 
 /// F875–F879 (0x0875–0x0879).
+#[must_use = "a setting does nothing until written, e.g. with `Vfd::write_setting`"]
 pub const fn block_read(slot: BlockReadSlot, data: BlockReadData) -> Setting {
     setting(0x0875 + slot as u16, data as u16)
 }
