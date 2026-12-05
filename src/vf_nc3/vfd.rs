@@ -7,6 +7,7 @@ use crate::{Current, Frequency, Percent, Voltage};
 
 /// The output frequency and status 1, read together.
 #[derive(Clone, Copy, Debug)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Report {
     pub frequency: Frequency,
     pub status: StatusFields,
@@ -14,6 +15,7 @@ pub struct Report {
 
 /// FD00–FD05, or FE00–FE05 as they were at the last trip.
 #[derive(Clone, Copy, Debug)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Monitor {
     pub output_frequency: Frequency,
     pub status: StatusFields,
