@@ -3100,6 +3100,10 @@ device VfNc3 {
     },
 
     /// F870 (0870): block write data 1, default 0. Writable while running.
+    /// The RS485 manual (5.1.5) also lists 2, command 2 (FA20), which
+    /// `BlockWriteValue` lacks: reading a drive set to it gives
+    /// `ConversionError` with `source` 2 (`Vfd::read_parameter` reads it
+    /// as a number).
     register BlockWriteData1 {
         address: 0x0870,
         fields: fieldset BlockWriteFields {

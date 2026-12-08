@@ -138,6 +138,11 @@ pub enum TimeoutCondition {
 /// F870, F871: what block write data 1 and 2 (0x1870, 0x1871) carry.
 /// A new value takes effect after a power cycle or reset (RS485 manual,
 /// 5.1.5).
+///
+/// The RS485 manual also lists 2, command 2 (FA20), which the
+/// instruction manual leaves out; it isn't a variant here, as adding one
+/// would break exhaustive matches. To set it, write 2 to 0x0870 or
+/// 0x0871 through `Vfd::registers().interface()`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum BlockWriteData {

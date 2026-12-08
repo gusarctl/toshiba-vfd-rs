@@ -11,7 +11,9 @@ macro_rules! trip_codes {
         pub enum TripCode {
             $($name,)*
             /// A code the manual's list doesn't have. Only `From<u16>` makes
-            /// one, never with a listed code.
+            /// one, never with a listed code. The instruction manual's trip
+            /// table has two the RS485 manual's doesn't, auto-tuning errors
+            /// ETN2 (0x55) and ETN3 (0x56): they come as `Unknown`.
             Unknown(u16),
         }
 
