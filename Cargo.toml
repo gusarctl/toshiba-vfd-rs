@@ -11,7 +11,7 @@ readme = "README.md"
 keywords = ["toshiba", "vfd", "inverter", "modbus", "no-std"]
 categories = ["embedded", "no-std", "hardware-support"]
 # Only these go into the package, whatever else lies in the working copy.
-include = ["src/**", "examples/**", "tests/**", "README.md", "LICENSE-*"]
+include = ["src/**", "examples/**", "tests/**", "README.md", "CHANGELOG.md", "LICENSE-*"]
 
 [dependencies]
 duplicate = "2.0"

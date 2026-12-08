@@ -1,6 +1,8 @@
-//! The FA00 words for the usual commands. All carry command and frequency
-//! priority (bits 15 and 14). By the manuals, the drive then follows FA00
-//! and FA01 whatever its CMOD and FMOD say (RS485 manual E6581657, 7.1;
+//! The FA00 words for the usual commands. They carry command and frequency
+//! priority (bits 15 and 14), except `emergency_stop`, which follows the
+//! manual's example with command priority only. With both priority bits
+//! set, the drive follows FA00 and FA01 regardless of CMOD and FMOD
+//! (RS485 manual E6581657, 7.1;
 //! instruction manual E6581595, 5.5 and 6.19), and the block write's
 //! command word is written to FA00 (E6581657, 5.1.5). Unchecked on a
 //! drive, the frequency in a block write in particular (the manual implies
@@ -8,9 +10,8 @@
 //!
 //! The priority lasts until a word without it (e.g. one sent with
 //! `Vfd::command` without bits 14 and 15), a power cycle, a reset or TYP
-//! (factory settings); since every word here sets it again, only the
-//! time between power-up and the first write is under CMOD and FMOD. An
-//! input terminal set to 48/49 (forced local) still overrides it, and
+//! (factory settings). An input terminal set to 48/49 (forced local)
+//! still overrides it, and
 //! emergency stop (bit 12) works without it.
 
 use super::CommandFields;
@@ -38,6 +39,19 @@ pub fn decelerate_to_stop() -> CommandFields {
 pub fn coast_to_stop() -> CommandFields {
     let mut command = with_priority();
     command.set_coast_stop(true);
+    command
+}
+
+/// Trip the drive with FA00 bit 12. The drive reports an `E` trip, which
+/// must be cleared with `Vfd::reset_fault` before running again.
+/// The word is `0x9000`, as in E6581657, section 4.2: command priority
+/// only, so it ends the frequency priority (bit 14) the other words set;
+/// FA01 alone is then followed only with FMOD = 3, until the next of them.
+#[must_use = "a command word does nothing until sent, e.g. with `Vfd::command`"]
+pub fn emergency_stop() -> CommandFields {
+    let mut command = CommandFields::default();
+    command.set_command_priority(true);
+    command.set_emergency_stop(true);
     command
 }
 
@@ -91,6 +105,11 @@ mod tests {
         assert_eq!(word(coast_to_stop()), 0xC800);
         assert_eq!(word(dc_brake_to_stop()), 0xC080);
         assert_eq!(word(reset_fault()), 0xE000);
+    }
+
+    #[test]
+    fn emergency_stop_matches_the_manual() {
+        assert_eq!(word(emergency_stop()), 0x9000);
     }
 
     #[test]

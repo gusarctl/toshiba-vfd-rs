@@ -65,9 +65,15 @@ impl Frequency {
     /// `None` when `hz` doesn't fit the register (above 655 Hz).
     pub const fn from_hz(hz: u16) -> Option<Self> {
         match hz.checked_mul(100) {
-            Some(centihertz) => Some(Self(centihertz)),
+            Some(centihertz) => Some(Self::from_centihertz(centihertz)),
             None => None,
         }
+    }
+
+    /// Construct a frequency in steps of 0.01 Hz. For example,
+    /// `Frequency::from_centihertz(2550)` is 25.50 Hz.
+    pub const fn from_centihertz(centihertz: u16) -> Self {
+        Self(centihertz)
     }
 
     /// Whole hertz, the fraction dropped.
@@ -210,7 +216,9 @@ mod tests {
 
     #[test]
     fn values_print_in_their_units() {
-        assert_eq!(format!("{}", Frequency::from(5025)), "50.25 Hz");
+        const FREQUENCY: Frequency = Frequency::from_centihertz(2550);
+        assert_eq!(u16::from(FREQUENCY), 2550);
+        assert_eq!(format!("{FREQUENCY}"), "25.50 Hz");
         assert_eq!(format!("{:?}", Frequency::from(5)), "0.05 Hz");
         assert_eq!(format!("{}", Percent::from(1250)), "12.50 %");
         assert_eq!(

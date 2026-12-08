@@ -165,17 +165,18 @@ pub mod module {
 
         /// FA01 alone: the frequency. The drive follows it with FMOD = 3;
         /// by the manuals also while FA00's frequency priority is set: by
-        /// any `commands` word since the last power cycle, reset, or word
-        /// without it (unchecked on a drive).
+        /// a `commands` word with frequency priority since the last power
+        /// cycle, reset, or word without it (unchecked on a drive).
         pub async_ fn set_frequency(&mut self, frequency: Frequency) -> Result<(), Error<I>> {
             maybe_await([self.registers
                 .frequency_command()
                 .write_op(|fields| fields.set_frequency(frequency))])
         }
 
-        /// Write FA00: any command word, `commands` has the usual ones. A
-        /// word without bits 14 and 15 ends the command and frequency
-        /// priority the `commands` words set (see `commands`).
+        /// Write FA00: any command word, `commands` has the usual ones.
+        /// Bits 14 and 15 are frequency and command priority; a word
+        /// without them ends the priority the `commands` words set (see
+        /// `commands`).
         pub async_ fn command(&mut self, command: CommandFields) -> Result<(), Error<I>> {
             maybe_await([self.registers
                 .command()
@@ -190,6 +191,14 @@ pub mod module {
         /// needed.
         pub async_ fn decelerate_to_stop(&mut self) -> Result<(), Error<I>> {
             maybe_await([self.command(commands::decelerate_to_stop())])
+        }
+
+        /// Trip the drive over RS485. The drive reports an `E` trip;
+        /// use `reset_fault` to clear it before running again.
+        /// `Ok` confirms the write reply. Read the drive status to check
+        /// whether the trip is active.
+        pub async_ fn emergency_stop(&mut self) -> Result<(), Error<I>> {
+            maybe_await([self.command(commands::emergency_stop())])
         }
 
         /// Stop along the ramp, forced DC braking pulsed on and straight
@@ -563,6 +572,16 @@ pub mod module {
             assert_eq!(
                 transactions(&mut vfd),
                 [("unanswered", 0xFA00, std::vec![0xE0, 0x00])]
+            );
+        }
+
+        #[test]
+        fn emergency_stop_is_one_acknowledged_write() {
+            let mut vfd = vfd(&[]);
+            block_on([vfd.emergency_stop()]).unwrap();
+            assert_eq!(
+                transactions(&mut vfd),
+                [("write", 0xFA00, std::vec![0x90, 0x00])]
             );
         }
 
