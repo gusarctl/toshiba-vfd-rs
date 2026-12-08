@@ -849,6 +849,60 @@ pub mod module {
                 [("raw", 0x2B, std::vec![0x0E, 0x01, 0x00])]
             );
         }
+
+        /// A reply not as the manual's is `Malformed`, not a transport
+        /// error: cut short, or with another MEI type.
+        #[test]
+        fn identification_rejects_a_malformed_reply() {
+            let mut reply = std::vec![0x0E, 0x01, 0x01, 0x00, 0x00, 0x03, 0x00, 7];
+            reply.extend_from_slice(b"TOSHIBA");
+            let mut short = vfd(&reply);
+            assert_eq!(
+                block_on([short.identification()]),
+                Err(ReplyError::Malformed)
+            );
+            reply[0] = 0x0D;
+            let mut other_mei = vfd(&reply);
+            assert_eq!(
+                block_on([other_mei.identification()]),
+                Err(ReplyError::Malformed)
+            );
+        }
+
+        /// Five words, the most the drive reads back; the request asks for
+        /// five.
+        #[test]
+        fn the_block_exchange_reads_five_words() {
+            let mut vfd = vfd(&[
+                0x0A, 0x0B, 0xB8, 0x04, 0x00, 0x00, 0x01, 0x00, 0x02, 0x00, 0x03,
+            ]);
+            let words: [u16; 5] = block_on([vfd.exchange(
+                commands::run(Direction::Forward),
+                Frequency::from_hz(30).unwrap(),
+            )])
+            .unwrap();
+            assert_eq!(words, [0x0BB8, 0x0400, 0x0001, 0x0002, 0x0003]);
+            let request = &transactions(&mut vfd)[0].2;
+            assert_eq!(request[..4], [0x18, 0x75, 0x00, 0x05]);
+        }
+
+        /// The byte count must be the reply's length and the words asked
+        /// for.
+        #[test]
+        fn the_block_exchange_rejects_a_byte_count_off_the_reply() {
+            for reply in [
+                &[0x06, 0x0B, 0xB8, 0x04, 0x00][..],
+                &[0x04, 0x0B, 0xB8, 0x04, 0x00, 0x00, 0x01],
+                &[0x06, 0x0B, 0xB8, 0x04, 0x00, 0x00, 0x01],
+            ] {
+                let mut vfd = vfd(reply);
+                let result: Result<[u16; 2], _> = block_on([vfd.exchange(
+                    commands::decelerate_to_stop(),
+                    Frequency::ZERO,
+                )]);
+                assert_eq!(result, Err(ReplyError::Malformed), "{reply:02X?}");
+            }
+        }
     }
 }
 }
