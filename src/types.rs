@@ -101,8 +101,8 @@ impl Percent {
     }
 }
 
-/// A share that can go negative, such as torque while regenerating, in
-/// 0.01 % (the register's two's complement).
+/// A share that can go negative, such as torque (presumably while
+/// regenerating), in 0.01 % (the register's two's complement).
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub struct SignedPercent(u16);
 

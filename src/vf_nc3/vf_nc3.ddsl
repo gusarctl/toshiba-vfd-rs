@@ -59,7 +59,9 @@ device VfNc3 {
 
     /// Block write data 1 (0x1870): carries FA00 when the drive's F870 = 1.
     /// With `BlockFrequency` right after it, one Modbus write (function
-    /// 0x10) sets the command and the frequency together.
+    /// 0x10) sets the command and the frequency together. The drive takes
+    /// only that write, both words from 0x1870 (RS485 manual, 5.1.5): write
+    /// the two with `bulk_write`, as `Vfd::start` does, never one alone.
     register BlockCommand {
         address: 0x1870,
         access: WO,
@@ -67,6 +69,9 @@ device VfNc3 {
     },
 
     /// Block write data 2 (0x1871): carries FA01 when the drive's F871 = 3.
+    /// Only with `BlockCommand`, in one write from 0x1870: a write to
+    /// 0x1871 alone is the manual's example of a communication number
+    /// error.
     register BlockFrequency {
         address: 0x1871,
         access: WO,
@@ -672,7 +677,8 @@ device VfNc3 {
         fields: fieldset SignedPercentFields {
             size-bytes: 2,
 
-            /// Negative while regenerating.
+            /// Read as signed, negative presumably while regenerating: the
+            /// manual doesn't say the register is signed.
             field percent 15:0 -> uint as SignedPercent,
         },
     },
@@ -2583,8 +2589,8 @@ device VfNc3 {
     },
 
     /// F692 (0692): analog output bias, in % steps of 0.1 (comm unit; panel 0.1), range
-    /// −1.0–+100.0, default 0. Writable while running. Negative values are one's complement per the
-    /// communication manual (FFFFh = −1).
+    /// −1.0–+100.0, default 0. Writable while running. Negative values are two's complement
+    /// (FFFFh = −1; the communication manual says "one's complement" with this very example).
     register AnalogOutputBias {
         address: 0x0692,
         fields: fieldset AnalogOutputBiasFields {

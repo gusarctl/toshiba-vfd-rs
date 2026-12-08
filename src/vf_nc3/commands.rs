@@ -56,9 +56,12 @@ pub fn emergency_stop() -> CommandFields {
 }
 
 /// Stop along the ramp with forced DC braking. The drive brakes for as
-/// long as the bit is held and ignores F251/F252 meanwhile; sending
-/// `decelerate_to_stop` right after releases it and starts the F252-timed
-/// braking the drive then ends by itself (manual, 6.7 "DC braking", note 3).
+/// long as the bit is held, regardless of F250 (starting frequency) and
+/// F252 (time), at the F251 current; sending `decelerate_to_stop` right
+/// after releases it and starts the F252-timed braking the drive then
+/// ends by itself. The instruction manual (6.7 "DC braking", note 3) says
+/// this of input terminal function 22; that FA00 bit 7 acts the same is
+/// the crate's reading, which the transactions here have relied on.
 #[must_use = "a command word does nothing until sent, e.g. with `Vfd::command`"]
 pub fn dc_brake_to_stop() -> CommandFields {
     let mut command = with_priority();

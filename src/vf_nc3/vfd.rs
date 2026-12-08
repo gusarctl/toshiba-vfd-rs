@@ -373,8 +373,9 @@ pub mod module {
             Ok(maybe_await([self.registers.estimated_speed().read_op()])?.frequency())
         }
 
-        /// FD18 in % of the motor's rated torque, negative while
-        /// regenerating.
+        /// FD18 in % of the motor's rated torque, read as signed: negative
+        /// presumably while regenerating (the manual doesn't say the
+        /// register is signed).
         pub async_ fn torque(&mut self) -> Result<SignedPercent, Error<I>> {
             Ok(maybe_await([self.registers.torque().read_op()])?.percent())
         }
