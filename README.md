@@ -162,21 +162,24 @@ RS485.
 
 Tested on VF-nC3 drives in production: `start`, the three stops,
 `read_status`, `trip_code`, `alarms`, `torque`, `read_parameter`,
-`write_setting` and `reset_fault`. The other reads follow the manual
-and the register map but haven't been run on a drive yet.
-
-Known gaps:
+`write_setting` and `reset_fault`. Checked on a VF-nC3S-2007PL
+(firmware 0122):
 
 - `Vfd::exchange` (block write and read, 0x17): the manual's text and
-  its example frame disagree on the word and byte counts. The crate
-  follows the example.
-- `Vfd::identification` (0x2B) only asks for the basic objects
-  (code 01).
+  its example frame disagree on the word and byte counts. The drive
+  takes the example's (2 words, 4 bytes), which the crate sends, and
+  refuses the text's with exception 03.
+- `Vfd::identification` (0x2B) asks for the basic objects (code 01).
+  The drive has no others: codes 02 and 03 return the same three, and
+  it reports conformity level 01 (basic only).
+
+The other reads follow the manual and the register map but haven't been
+run on a drive yet.
 
 The parameter table was transcribed from the instruction manual and
-checked against it. Two entries are printed ambiguously in the manual
-itself and are marked `Unchecked` in the register map: which function
-numbers F108 and F110 accept, and the communication scale of F619.
+checked against it. Two entries the manual prints ambiguously were
+checked on drives: F108 takes function numbers 7 and 8 (F110 has the
+same range), and F619 is in 0.01 % over communication.
 
 ## Manuals
 

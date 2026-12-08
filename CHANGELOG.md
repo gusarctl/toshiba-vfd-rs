@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Documented
+
+- Checked on a VF-nC3S-2007PL (firmware 0122): the block write and read
+  (0x17) frame, identification (0x2B), F108 taking function numbers 7
+  and 8, and F619 in 0.01 %. The register map no longer marks F108,
+  F110 and F619 unchecked.
+
 ## 0.1.1 (2026-12-08)
 
 ### Added
