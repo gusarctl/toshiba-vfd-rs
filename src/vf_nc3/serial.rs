@@ -37,22 +37,24 @@ pub enum Parity {
 pub const PROCESSING_MAX: Duration = Duration::from_millis(15);
 
 /// The drive's processing time after a write that goes to its EEPROM:
-/// a parameter (`parameters::Setting`, or `VfNc3`'s parameter registers)
-/// or FA65–FA80.
+/// a parameter (`parameters::Setting`, or `VfNc3`'s parameter registers),
+/// FA03 or FA65–FA80.
 pub const EEPROM_PROCESSING_MAX: Duration = Duration::from_millis(50);
 
 /// The processing time after a write starting at `register`: the
-/// parameters (communication numbers below 0x1000) and FA65–FA80 go to
-/// EEPROM, everything else stays in RAM. A read always takes
-/// `PROCESSING_MAX`.
+/// parameters (communication numbers below 0x1000), FA03 and FA65–FA80
+/// go to EEPROM (manual, the command parameter table), everything else
+/// stays in RAM. A read always takes `PROCESSING_MAX`.
 pub const fn write_processing_max(register: u16) -> Duration {
     match register {
-        0x0000..=0x0FFF | 0xFA65..=0xFA80 => EEPROM_PROCESSING_MAX,
+        0x0000..=0x0FFF | 0xFA03 | 0xFA65..=0xFA80 => EEPROM_PROCESSING_MAX,
         _ => PROCESSING_MAX,
     }
 }
 
-/// The line as the drive's F800 and F801 set it, one stop bit.
+/// The line as the drive's F800 and F801 set it. The drive takes one stop
+/// bit and sends two (manual, 2): `transmission` is a frame sent to it,
+/// `reply_transmission` one it sends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Serial {
@@ -61,7 +63,8 @@ pub struct Serial {
 }
 
 impl Serial {
-    /// One byte on the line: start, 8 data bits, parity, stop.
+    /// One byte sent to the drive: start, 8 data bits, parity, one stop
+    /// bit.
     pub const fn byte_time(self) -> Duration {
         self.transmission(1)
     }
@@ -70,11 +73,17 @@ impl Serial {
     /// must be at least this far from the one before, a reply to another
     /// drive included, or the drives read the two as one frame.
     pub const fn frame_gap(self) -> Duration {
-        Duration::from_nanos(self.nanos(7) / 2)
+        Duration::from_nanos(self.nanos(7, 1) / 2)
     }
 
+    /// `bytes` sent to the drive, one stop bit each.
     pub const fn transmission(self, bytes: usize) -> Duration {
-        Duration::from_nanos(self.nanos(bytes as u64))
+        Duration::from_nanos(self.nanos(bytes as u64, 1))
+    }
+
+    /// `bytes` the drive sends, two stop bits each.
+    pub const fn reply_transmission(self, bytes: usize) -> Duration {
+        Duration::from_nanos(self.nanos(bytes as u64, 2))
     }
 
     /// From the first byte of a request to the last byte of its reply, at
@@ -90,19 +99,21 @@ impl Serial {
         self.transmission(request_bytes)
             .saturating_add(self.frame_gap())
             .saturating_add(processing)
-            .saturating_add(self.transmission(reply_bytes))
+            .saturating_add(self.reply_transmission(reply_bytes))
     }
 
-    const fn bits_per_byte(self) -> u64 {
-        match self.parity {
-            Parity::None => 10,
-            Parity::Even | Parity::Odd => 11,
-        }
+    /// Start, 8 data bits, the parity bit if any, `stop_bits`.
+    const fn bits_per_byte(self, stop_bits: u64) -> u64 {
+        let parity = match self.parity {
+            Parity::None => 0,
+            Parity::Even | Parity::Odd => 1,
+        };
+        1 + 8 + parity + stop_bits
     }
 
     /// `bytes` on the line in nanoseconds, rounded up.
-    const fn nanos(self, bytes: u64) -> u64 {
-        let bits = bytes * self.bits_per_byte() * 1_000_000_000;
+    const fn nanos(self, bytes: u64, stop_bits: u64) -> u64 {
+        let bits = bytes * self.bits_per_byte(stop_bits) * 1_000_000_000;
         let rate = self.baud_rate.bits_per_second() as u64;
         bits.div_ceil(rate)
     }
@@ -121,6 +132,7 @@ mod tests {
     fn parameters_and_panel_settings_go_to_eeprom() {
         assert_eq!(write_processing_max(0x0009), EEPROM_PROCESSING_MAX);
         assert_eq!(write_processing_max(0x0880), EEPROM_PROCESSING_MAX);
+        assert_eq!(write_processing_max(0xFA03), EEPROM_PROCESSING_MAX);
         assert_eq!(write_processing_max(0xFA65), EEPROM_PROCESSING_MAX);
         assert_eq!(write_processing_max(0xFA00), PROCESSING_MAX);
         assert_eq!(write_processing_max(0x1870), PROCESSING_MAX);
@@ -143,9 +155,21 @@ mod tests {
     }
 
     #[test]
-    fn a_read_of_the_monitor_answers_within_22_ms() {
-        // A 6-register read: 8-byte request, 17-byte reply.
+    fn a_read_of_the_monitor_answers_within_23_ms() {
+        // A 6-register read: 8-byte request (10 bits a byte), 17-byte
+        // reply (11: the drive sends two stop bits).
         let time = LINE.response_time(8, 17, PROCESSING_MAX);
-        assert_eq!(time.as_micros(), 22_421);
+        assert_eq!(time.as_micros(), 22_864);
+    }
+
+    /// Manual, 2: 12 bits a byte from the drive with parity, 11 to it.
+    #[test]
+    fn the_drive_sends_two_stop_bits() {
+        let line = Serial {
+            baud_rate: BaudRate::Bps19200,
+            parity: Parity::Even,
+        };
+        assert_eq!(line.reply_transmission(8).as_micros(), 5000);
+        assert_eq!(LINE.reply_transmission(1).as_micros(), 286);
     }
 }
