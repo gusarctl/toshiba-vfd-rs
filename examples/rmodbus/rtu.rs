@@ -24,7 +24,7 @@ pub enum Error {
     /// No reply, or not all of it, in time.
     Timeout,
     /// A reply from another address, of another function, of the wrong
-    /// length, or with a bad CRC.
+    /// length, with a bad CRC, or to a write it doesn't echo.
     InvalidReply,
     /// The drive refused the request.
     Exception(Exception),
@@ -135,6 +135,13 @@ fn reply_error(error: ErrorKind, reply: &[u8]) -> Error {
     }
 }
 
+/// Whether a write's reply echoes `request` (address and function first):
+/// the register and, for 06, the value, for 0x10 the register count. Both
+/// are the four bytes after the function code.
+fn echoes(request: &[u8], reply: &[u8]) -> bool {
+    request.get(2..6).is_some() && request.get(2..6) == reply.get(2..6)
+}
+
 /// Function 06 for one register, 0x10 for several.
 fn write_request(request: &mut ModbusRequest, register: u16, data: &[u8]) -> Vec<u8> {
     let mut frame = Vec::new();
@@ -165,7 +172,12 @@ impl RegisterInterface for Rtu {
         let reply = self.transact(&frame, write_processing_max(register))?;
         request
             .parse_ok(&reply)
-            .map_err(|error| reply_error(error, &reply))
+            .map_err(|error| reply_error(error, &reply))?;
+        // rmodbus checks the CRC, address and function, not the echo.
+        if !echoes(&frame, &reply) {
+            return Err(Error::InvalidReply);
+        }
+        Ok(())
     }
 
     fn read_register(
@@ -184,6 +196,10 @@ impl RegisterInterface for Rtu {
         request
             .parse_u16(&reply, &mut values)
             .map_err(|error| reply_error(error, &reply))?;
+        // rmodbus takes a reply with fewer words than asked for.
+        if values.len() != data.len() / 2 {
+            return Err(Error::InvalidReply);
+        }
         for (bytes, value) in data.as_chunks_mut::<2>().0.iter_mut().zip(values) {
             *bytes = value.to_be_bytes();
         }
@@ -222,6 +238,19 @@ mod tests {
             frame(&[0xC0, 0x00], 0xFA00),
             [0x01, 0x06, 0xFA, 0x00, 0xC0, 0x00, 0xE9, 0x12]
         );
+    }
+
+    #[test]
+    fn a_write_reply_must_echo_the_request() {
+        let single = frame(&[0xC0, 0x00], 0xFA00);
+        assert!(echoes(&single, &single));
+        assert!(!echoes(
+            &single,
+            &[0x01, 0x06, 0xFA, 0x00, 0xC4, 0x00, 0, 0]
+        ));
+        let block = frame(&[0xC4, 0x00, 0x09, 0xC4], 0x1870);
+        assert!(echoes(&block, &[0x01, 0x10, 0x18, 0x70, 0x00, 0x02, 0, 0]));
+        assert!(!echoes(&block, &[0x01, 0x10, 0x18, 0x71, 0x00, 0x02, 0, 0]));
     }
 
     #[test]

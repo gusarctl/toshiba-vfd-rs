@@ -22,7 +22,7 @@ pub enum Error {
     /// No reply, or not all of it, in time.
     Timeout,
     /// A reply from another address, of another function, of the wrong
-    /// length, or with a bad CRC.
+    /// length, with a bad CRC, or to a write it doesn't echo.
     InvalidReply,
     /// The drive refused the request.
     Exception(Exception),
@@ -128,6 +128,13 @@ impl Rtu {
     }
 }
 
+/// Whether a write's reply echoes `request` (address and function first):
+/// the register and, for 06, the value, for 0x10 the register count. Both
+/// are the four bytes after the function code.
+fn echoes(request: &[u8], reply: &[u8]) -> bool {
+    request.get(2..6).is_some() && request.get(2..6) == reply.get(2..6)
+}
+
 /// Function 06 for one register, 0x10 for several: address, function and
 /// data, without the CRC.
 fn write_request(address: u8, register: u16, data: &[u8]) -> Vec<u8> {
@@ -158,7 +165,11 @@ impl RegisterInterface for Rtu {
         let request = write_request(self.address, register, data);
         // A write's reply, 06 and 0x10 alike: address, function, 4 bytes, CRC.
         let mut reply = [0u8; 8];
-        self.transact(&request, &mut reply, 8, write_processing_max(register))
+        self.transact(&request, &mut reply, 8, write_processing_max(register))?;
+        if !echoes(&request, &reply) {
+            return Err(Error::InvalidReply);
+        }
+        Ok(())
     }
 
     fn read_register(
@@ -269,5 +280,31 @@ mod tests {
     fn crc_of_a_read_request() {
         // 01 03 0000 000A goes out with C5 CD.
         assert_eq!(super::crc16(&[0x01, 0x03, 0x00, 0x00, 0x00, 0x0A]), 0xCDC5);
+    }
+
+    #[test]
+    fn a_write_reply_must_echo_the_request() {
+        let single = super::write_request(1, 0xFA00, &[0xC0, 0x00]);
+        assert!(super::echoes(
+            &single,
+            &[1, 0x06, 0xFA, 0x00, 0xC0, 0x00, 0, 0]
+        ));
+        assert!(!super::echoes(
+            &single,
+            &[1, 0x06, 0xFA, 0x01, 0xC0, 0x00, 0, 0]
+        ));
+        assert!(!super::echoes(
+            &single,
+            &[1, 0x06, 0xFA, 0x00, 0xC4, 0x00, 0, 0]
+        ));
+        let block = super::write_request(1, 0x1870, &[0xC4, 0x00, 0x09, 0xC4]);
+        assert!(super::echoes(
+            &block,
+            &[1, 0x10, 0x18, 0x70, 0x00, 0x02, 0, 0]
+        ));
+        assert!(!super::echoes(
+            &block,
+            &[1, 0x10, 0x18, 0x70, 0x00, 0x01, 0, 0]
+        ));
     }
 }
