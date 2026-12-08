@@ -20,10 +20,12 @@
   short by up to a tenth of the reply.
 - `serial::write_processing_max` gave a write to FA03 15 ms; FA03 goes to
   EEPROM, so it is 50 ms.
-- The README example sends the stop even when the start's reply is
-  lost.
+- The README example sends the stop straight after a start whose reply
+  is lost.
 - The example transports reject a write reply that doesn't echo the
-  request, and the `rmodbus` one a read reply short of words.
+  request. The `rmodbus` one checks a read reply's byte count before
+  decoding it: rmodbus took a reply with extra words and panicked on one
+  with none.
 
 ### Documented
 

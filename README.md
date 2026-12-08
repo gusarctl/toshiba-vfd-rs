@@ -55,19 +55,24 @@ use toshiba_vfd::{Direction, Frequency};
 
 fn run<T: RegisterInterface<AddressType = u16>>(transport: T) -> Result<(), T::Error> {
     let mut vfd = Vfd::new(transport);
-    let started = vfd.start(Direction::Forward, Frequency::from_hz(25).unwrap());
+    if let Err(error) = vfd.start(Direction::Forward, Frequency::from_hz(25).unwrap()) {
+        // The reply may be what was lost: the motor may be running.
+        vfd.decelerate_to_stop()?;
+        return Err(error);
+    }
     let status = vfd.read_status();
     vfd.decelerate_to_stop()?;
-    started?;
     println!("output frequency {}", status?.frequency);
     Ok(())
 }
 ```
 
 The stop is sent even if the start or the status read failed: a start
-whose reply was lost may well have run the motor. If the link itself is
-lost, though, only the drive can stop the motor, so set a communication
-time-out: F803, plus F804 for what the drive should do when it expires.
+whose reply was lost may well have run the motor, so the stop goes
+straight after it, without a status read that might time out too. If
+the link itself is lost, though, only the drive can stop the motor, so
+set a communication time-out: F803, plus F804 for what the drive should
+do when it expires.
 The `setup` example does this. With the factory setting, F803 = 0, there
 is no time-out.
 

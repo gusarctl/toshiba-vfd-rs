@@ -142,6 +142,27 @@ fn echoes(request: &[u8], reply: &[u8]) -> bool {
     request.get(2..6).is_some() && request.get(2..6) == reply.get(2..6)
 }
 
+/// A read's `reply` to `request` into `data`. rmodbus checks the CRC,
+/// address and function, but takes a reply with more words than asked for
+/// (it stops at those) and panics on one with none, so the byte count is
+/// checked here first.
+fn read_words(request: &ModbusRequest, reply: &[u8], data: &mut [u8]) -> Result<(), Error> {
+    request
+        .parse_ok(reply)
+        .map_err(|error| reply_error(error, reply))?;
+    if reply.get(2).map(|&count| usize::from(count)) != Some(data.len()) {
+        return Err(Error::InvalidReply);
+    }
+    let mut values: Vec<u16> = Vec::new();
+    request
+        .parse_u16(reply, &mut values)
+        .map_err(|error| reply_error(error, reply))?;
+    for (bytes, value) in data.as_chunks_mut::<2>().0.iter_mut().zip(values) {
+        *bytes = value.to_be_bytes();
+    }
+    Ok(())
+}
+
 /// Function 06 for one register, 0x10 for several.
 fn write_request(request: &mut ModbusRequest, register: u16, data: &[u8]) -> Vec<u8> {
     let mut frame = Vec::new();
@@ -192,18 +213,7 @@ impl RegisterInterface for Rtu {
             .generate_get_holdings(register, (data.len() / 2) as u16, &mut frame)
             .expect("a Vec has room for any frame");
         let reply = self.transact(&frame, PROCESSING_MAX)?;
-        let mut values: Vec<u16> = Vec::new();
-        request
-            .parse_u16(&reply, &mut values)
-            .map_err(|error| reply_error(error, &reply))?;
-        // rmodbus takes a reply with fewer words than asked for.
-        if values.len() != data.len() / 2 {
-            return Err(Error::InvalidReply);
-        }
-        for (bytes, value) in data.as_chunks_mut::<2>().0.iter_mut().zip(values) {
-            *bytes = value.to_be_bytes();
-        }
-        Ok(())
+        read_words(&request, &reply, data)
     }
 }
 
@@ -238,6 +248,49 @@ mod tests {
             frame(&[0xC0, 0x00], 0xFA00),
             [0x01, 0x06, 0xFA, 0x00, 0xC0, 0x00, 0xE9, 0x12]
         );
+    }
+
+    /// A reply of address 1, function 03, `data` with its byte count, CRC.
+    fn read_reply(data: &[u8]) -> Vec<u8> {
+        let mut reply = vec![0x01, 0x03, data.len() as u8];
+        reply.extend_from_slice(data);
+        let mut crc: u16 = 0xFFFF;
+        for &byte in &reply {
+            crc ^= u16::from(byte);
+            for _ in 0..8 {
+                crc = if crc & 1 == 1 {
+                    (crc >> 1) ^ 0xA001
+                } else {
+                    crc >> 1
+                };
+            }
+        }
+        reply.extend_from_slice(&crc.to_le_bytes());
+        reply
+    }
+
+    /// A read of FD00 and FD01 against `reply`.
+    fn read_two(reply: &[u8]) -> Result<[u8; 4], Error> {
+        let mut request = ModbusRequest::new(1, ModbusProto::Rtu);
+        request
+            .generate_get_holdings(0xFD00, 2, &mut Vec::new())
+            .unwrap();
+        let mut data = [0u8; 4];
+        read_words(&request, reply, &mut data).map(|()| data)
+    }
+
+    #[test]
+    fn a_read_reply_must_have_exactly_the_words_asked_for() {
+        assert_eq!(
+            read_two(&read_reply(&[0x13, 0x88, 0x04, 0x00])).unwrap(),
+            [0x13, 0x88, 0x04, 0x00]
+        );
+        for data in [&[][..], &[0x13, 0x88], &[0x13, 0x88, 0x04, 0x00, 0, 0]] {
+            assert!(matches!(
+                read_two(&read_reply(data)),
+                Err(Error::InvalidReply)
+            ));
+        }
     }
 
     #[test]

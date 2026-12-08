@@ -9,10 +9,13 @@ use toshiba_vfd::{Direction, Frequency};
 
 fn run<T: RegisterInterface<AddressType = u16>>(transport: T) -> Result<(), T::Error> {
     let mut vfd = Vfd::new(transport);
-    let started = vfd.start(Direction::Forward, Frequency::from_hz(25).unwrap());
+    if let Err(error) = vfd.start(Direction::Forward, Frequency::from_hz(25).unwrap()) {
+        // The reply may be what was lost: the motor may be running.
+        vfd.decelerate_to_stop()?;
+        return Err(error);
+    }
     let status = vfd.read_status();
     vfd.decelerate_to_stop()?;
-    started?;
     println!("output frequency {}", status?.frequency);
     Ok(())
 }
@@ -24,6 +27,7 @@ use toshiba_vfd::device_driver::{FieldsetMetadata, RegisterInterfaceBase};
 #[derive(Default)]
 struct Drive {
     writes: Vec<(u16, Vec<u8>)>,
+    reads: usize,
     failing_reads: bool,
     failing_first_write: bool,
 }
@@ -50,6 +54,7 @@ impl RegisterInterface for Drive {
     }
 
     fn read_register(&mut self, _: u16, data: &mut [u8], _: &FieldsetMetadata) -> Result<(), ()> {
+        self.reads += 1;
         data.fill(0);
         if self.failing_reads { Err(()) } else { Ok(()) }
     }
@@ -87,7 +92,8 @@ fn the_example_stops_after_a_failed_read() {
     assert_eq!(drive.writes[1], (0xFA00, vec![0xC0, 0x00]));
 }
 
-/// The stop goes out even when the start's reply is lost.
+/// The stop goes out even when the start's reply is lost, straight after
+/// it.
 #[test]
 fn the_example_stops_after_a_failed_start() {
     let mut drive = Drive {
@@ -98,4 +104,5 @@ fn the_example_stops_after_a_failed_start() {
     assert_eq!(drive.writes.len(), 2);
     assert_eq!(drive.writes[0].0, 0x1870);
     assert_eq!(drive.writes[1], (0xFA00, vec![0xC0, 0x00]));
+    assert_eq!(drive.reads, 0);
 }
