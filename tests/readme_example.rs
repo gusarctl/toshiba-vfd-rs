@@ -9,9 +9,10 @@ use toshiba_vfd::{Direction, Frequency};
 
 fn run<T: RegisterInterface<AddressType = u16>>(transport: T) -> Result<(), T::Error> {
     let mut vfd = Vfd::new(transport);
-    vfd.start(Direction::Forward, Frequency::from_hz(25).unwrap())?;
+    let started = vfd.start(Direction::Forward, Frequency::from_hz(25).unwrap());
     let status = vfd.read_status();
     vfd.decelerate_to_stop()?;
+    started?;
     println!("output frequency {}", status?.frequency);
     Ok(())
 }
@@ -19,11 +20,12 @@ fn run<T: RegisterInterface<AddressType = u16>>(transport: T) -> Result<(), T::E
 
 use toshiba_vfd::device_driver::{FieldsetMetadata, RegisterInterfaceBase};
 
-/// Records the writes and fails the reads, if told to.
+/// Records the writes and fails the reads or the first write, if told to.
 #[derive(Default)]
 struct Drive {
     writes: Vec<(u16, Vec<u8>)>,
     failing_reads: bool,
+    failing_first_write: bool,
 }
 
 impl RegisterInterfaceBase for Drive {
@@ -39,7 +41,12 @@ impl RegisterInterface for Drive {
         _: &FieldsetMetadata,
     ) -> Result<(), ()> {
         self.writes.push((address, data.to_vec()));
-        Ok(())
+        // The write went out; its reply is what's lost.
+        if self.failing_first_write && self.writes.len() == 1 {
+            Err(())
+        } else {
+            Ok(())
+        }
     }
 
     fn read_register(&mut self, _: u16, data: &mut [u8], _: &FieldsetMetadata) -> Result<(), ()> {
@@ -77,5 +84,18 @@ fn the_example_stops_after_a_failed_read() {
     };
     assert_eq!(run(&mut drive), Err(()));
     assert_eq!(drive.writes.len(), 2);
+    assert_eq!(drive.writes[1], (0xFA00, vec![0xC0, 0x00]));
+}
+
+/// The stop goes out even when the start's reply is lost.
+#[test]
+fn the_example_stops_after_a_failed_start() {
+    let mut drive = Drive {
+        failing_first_write: true,
+        ..Drive::default()
+    };
+    assert_eq!(run(&mut drive), Err(()));
+    assert_eq!(drive.writes.len(), 2);
+    assert_eq!(drive.writes[0].0, 0x1870);
     assert_eq!(drive.writes[1], (0xFA00, vec![0xC0, 0x00]));
 }
