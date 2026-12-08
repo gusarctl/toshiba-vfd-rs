@@ -861,6 +861,13 @@ pub mod module {
                 block_on([short.identification()]),
                 Err(ReplyError::Malformed)
             );
+            // The whole valid reply, only the MEI type changed.
+            reply.extend_from_slice(&[0x01, 11]);
+            reply.extend_from_slice(b"VFnC3-2007P");
+            reply.extend_from_slice(&[0x02, 4]);
+            reply.extend_from_slice(b"0100");
+            let mut valid = vfd(&reply);
+            assert!(block_on([valid.identification()]).is_ok());
             reply[0] = 0x0D;
             let mut other_mei = vfd(&reply);
             assert_eq!(
