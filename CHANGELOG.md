@@ -26,6 +26,13 @@
   request. The `rmodbus` one checks a read reply's byte count before
   decoding it: rmodbus took a reply with extra words and panicked on one
   with none.
+- The examples refuse the broadcast address 0 (and 248–255): a write to
+  it reaches every drive on the bus and no reply comes.
+- `serial run`, `serial reverse` and `rmodbus run` send a stop straight
+  after a start whose reply is lost; a start that is answered leaves the
+  drive running, as before.
+- The `rmodbus` example sizes each time-out to the reply it waits for,
+  not to a 255-byte one.
 
 ### Documented
 

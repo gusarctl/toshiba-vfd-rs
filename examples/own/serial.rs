@@ -8,7 +8,8 @@
 //! `stop` (along the deceleration ramp), `reset` (clears a trip).
 //!
 //! The drive talks Modbus RTU only with F829 = 1, set on its panel; its
-//! address is F802 (1–247 here), its line F800 and F801. `run` needs
+//! address is F802 (1–247; the broadcast address 0 is refused), its line
+//! F800 and F801. `run` needs
 //! F870 = 1 and F871 = 3 and a power cycle after them (`setup` writes
 //! them). The status shows where the drive takes its commands and
 //! frequency from now (FD45, FD46).
@@ -48,7 +49,11 @@ fn run() -> Result<(), rtu::Error> {
                 "run" => Direction::Forward,
                 _ => Direction::Reverse,
             };
-            vfd.start(direction, frequency)?;
+            if let Err(error) = vfd.start(direction, frequency) {
+                // The reply may be what was lost: the motor may be running.
+                vfd.decelerate_to_stop()?;
+                return Err(error);
+            }
         }
         ["stop"] => vfd.decelerate_to_stop()?,
         ["reset"] => {

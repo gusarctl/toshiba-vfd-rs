@@ -90,14 +90,18 @@ impl Rtu {
     }
 
     /// Sends `request` (a whole frame) and reads the reply, which
-    /// `parse` then checks against it; `processing` is the drive's time to
+    /// `parse` then checks against it; `reply_len` is the answer's length,
+    /// CRC included, for the time-out, and `processing` the drive's time to
     /// answer.
-    fn transact(&mut self, request: &[u8], processing: Duration) -> Result<Vec<u8>, Error> {
-        // The longest reply this sends for: a read of the largest block.
-        const LONGEST_REPLY: usize = 5 + 2 * 125;
+    fn transact(
+        &mut self,
+        request: &[u8],
+        reply_len: usize,
+        processing: Duration,
+    ) -> Result<Vec<u8>, Error> {
         let timeout = self
             .serial
-            .response_time(request.len(), LONGEST_REPLY, processing)
+            .response_time(request.len(), reply_len, processing)
             .saturating_add(ADAPTER_LATENCY);
         self.port.set_timeout(timeout)?;
         self.port.clear(serialport::ClearBuffer::Input)?;
@@ -190,7 +194,8 @@ impl RegisterInterface for Rtu {
     ) -> Result<(), Error> {
         let mut request = self.request();
         let frame = write_request(&mut request, register, data);
-        let reply = self.transact(&frame, write_processing_max(register))?;
+        // Address, function, 4 bytes, CRC: 06 and 0x10 alike.
+        let reply = self.transact(&frame, 8, write_processing_max(register))?;
         request
             .parse_ok(&reply)
             .map_err(|error| reply_error(error, &reply))?;
@@ -212,7 +217,8 @@ impl RegisterInterface for Rtu {
         request
             .generate_get_holdings(register, (data.len() / 2) as u16, &mut frame)
             .expect("a Vec has room for any frame");
-        let reply = self.transact(&frame, PROCESSING_MAX)?;
+        // Address, function, byte count, the data, CRC.
+        let reply = self.transact(&frame, 5 + data.len(), PROCESSING_MAX)?;
         read_words(&request, &reply, data)
     }
 }

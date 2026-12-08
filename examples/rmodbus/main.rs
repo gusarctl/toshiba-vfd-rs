@@ -41,6 +41,10 @@ fn run() -> Result<(), rtu::Error> {
         [port, ref command @ ..] => (port, 1, command),
         [] => exit(USAGE),
     };
+    // 0 is the broadcast address: every drive acts on it, none answers.
+    if !(1..=247).contains(&address) {
+        exit(&format!("not one drive's address (1–247): {address}"));
+    }
     let mut vfd = Vfd::new(rtu::Rtu::open(port, LINE, address)?);
     match command {
         [] | ["status"] => {}
@@ -50,7 +54,11 @@ fn run() -> Result<(), rtu::Error> {
                 .ok()
                 .and_then(Frequency::from_hz)
                 .unwrap_or_else(|| exit(&format!("not a frequency in Hz: {hz}")));
-            vfd.start(Direction::Forward, frequency)?;
+            if let Err(error) = vfd.start(Direction::Forward, frequency) {
+                // The reply may be what was lost: the motor may be running.
+                vfd.decelerate_to_stop()?;
+                return Err(error);
+            }
         }
         ["stop"] => vfd.decelerate_to_stop()?,
         _ => exit(USAGE),

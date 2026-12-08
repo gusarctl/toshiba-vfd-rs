@@ -234,14 +234,18 @@ fn crc16(data: &[u8]) -> u16 {
 
 /// The command line shared by the examples: `<port> [address] [baud]
 /// [parity]`, then whatever the example takes. The defaults: address 1
-/// (the drive's F802; 0 is the broadcast address, which no drive answers),
-/// and the factory line, 19200 bps, even parity.
+/// (the drive's F802, 1–247: 0 is the broadcast address, which every
+/// drive acts on and none answers, so it's refused), and the factory line,
+/// 19200 bps, even parity.
 pub struct Args {
     pub port: String,
     pub address: u8,
     pub serial: Serial,
     pub rest: Vec<String>,
 }
+
+/// The addresses of one drive (F802); 0 is the broadcast address.
+pub const DRIVE_ADDRESSES: std::ops::RangeInclusive<u8> = 1..=247;
 
 pub fn args(usage: &str) -> Args {
     let mut args = std::env::args().skip(1);
@@ -256,6 +260,10 @@ pub fn args(usage: &str) -> Args {
         _ => None,
     };
     let address = take(&|word| word.parse::<u8>().is_ok()).map_or(1, |word| word.parse().unwrap());
+    if !DRIVE_ADDRESSES.contains(&address) {
+        eprintln!("not one drive's address (1–247): {address}");
+        std::process::exit(2);
+    }
     let baud_rate = match take(&|word| matches!(word, "9600" | "19200" | "38400")).as_deref() {
         Some("9600") => BaudRate::Bps9600,
         Some("38400") => BaudRate::Bps38400,

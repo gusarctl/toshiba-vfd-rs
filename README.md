@@ -103,8 +103,9 @@ $ cargo run --example rmodbus -- /dev/ttyUSB0 1 stop
 ```
 
 The drive only speaks Modbus RTU when F829 = 1, which is set on its
-panel. Its address is F802; address 0 is the broadcast address, which no
-drive replies to.
+panel. Its address is F802, 1–247; address 0 is the broadcast address,
+which every drive acts on and none replies to, so the examples refuse
+it.
 
 Output of `dry_run`:
 
